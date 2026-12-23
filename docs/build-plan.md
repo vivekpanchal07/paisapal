@@ -1,0 +1,22 @@
+# Build plan
+
+One step at a time. Review, run on a real phone, commit, then go on.
+
+- [ ] **0. Project set-up.** Add the fonts, colours, theme and four empty tabs. App name "PaisaPal" and launcher icon. Runs on a real phone.
+- [ ] **1. SMS test.** The riskiest part, so it comes first. Ask for SMS and notification permission with a clear reason. Receive a bank SMS while the app is closed, parse it in Dart and show a notification with working buttons. Keep it simple; no database yet.
+  - Test as an installed release APK too, not only from VS Code. Android and Play Protect can block SMS access for apps installed from a file.
+  - Test on the owner's phone and one friend's phone.
+  - On Xiaomi, Oppo, Vivo and Realme, check auto-start and battery settings.
+  - **If it does not work reliably, stop and discuss.** The fallback is pasting or sharing a message into the app.
+- [ ] **2. Local data.** Money type, Drift database, accounts, categories, manual expense, Home list.
+- [ ] **3. Sorting.** Sort screen, merchant rules, duplicates, transfers, refunds, card bill payments.
+- [ ] **4. Budgets.** Limits, safe to spend, 80% and 100% alerts, Budgets screen.
+- [ ] **5. Friends.** Firebase set-up, Google sign-in, groups, split screen, balances, settle by UPI, WhatsApp reminder, security rules with tests.
+- [ ] **6. Finish.** Reports, app lock, encrypted backup and restore, Excel export, signed release APK.
+- [ ] **Later.** Push notifications, own server, iPhone.
+
+## SMS samples
+Add real messages from your own banks to `test/sms/samples/`, one file per bank. **Change the names, account digits, reference numbers and balances first.** The parser is only as good as these samples: aim for debit, credit, UPI, card, ATM, refund, OTP and promotion from each bank.
+
+## First prompt for Claude Code
+> Read CLAUDE.md and everything in docs/. Look at the images in design/screens. Then plan step 0 only. Do not write code until I approve the plan.

@@ -1,0 +1,65 @@
+﻿PaisaPal setup, 2026-12-23 13:38
+Checking your laptop
+  Git:         git version 2.44.0.windows.1
+  Free space:  344 GB on D:
+  Flutter:     not installed
+  Java 17:     not installed
+  Android SDK: not installed
+1. Download Flutter 3.50.4 (over 1 GB) into D:\dev\flutter? -> yes
+  Checksum matches.
+  Unzipping. This takes a few minutes.
+  Flutter is in place.
+2. Download Microsoft OpenJDK 17 (about 200 MB) into D:\dev\jdk-17? Your other Java versions are not changed. -> yes
+  Checksum matches.
+  Java 17 is in place.
+3. Download the Android command line tools (148 MB) into D:\dev\android-sdk? -> yes
+  Checksum matches.
+  Android command line tools are in place.
+4. Install Android 36 SDK parts? Google's licence is shown first, and you accept it yourself. -> yes
+  Android SDK parts are installed.
+5. Add these to your user PATH, so 'flutter' works in any terminal? D:\dev\flutter\bin and D:\dev\android-sdk\platform-tools -> yes
+  PATH updated. The old value is saved in D:\dev\path-backup-20261223135046.txt
+6. Point Flutter to this Java and Android SDK, review the licences and run the check? -> yes
+  Running flutter doctor
+[Γ£ô] Flutter (Channel stable, 3.50.4, on Microsoft Windows [Version 10.0.26300.10253], locale en-IN) [1,859ms]
+    ΓÇó Flutter version 3.50.4 on channel stable at D:\dev\flutter
+    ΓÇó Upstream repository https://github.com/flutter/flutter.git
+    ΓÇó Framework revision fd84ba6db8 (4 days ago), 2026-12-18 15:50:26 -0800
+    ΓÇó Engine revision 9cd60c2018
+    ΓÇó Dart version 3.14.4
+    ΓÇó DevTools version 2.61.0
+    ΓÇó Feature flags: enable-web, enable-linux-desktop, enable-macos-desktop, enable-windows-desktop, enable-android, enable-ios, cli-animations, enable-native-assets, enable-record-use, enable-swift-package-manager, omit-legacy-version-file, enable-lldb-debugging, enable-uiscene-migration
+
+[Γ£ô] Windows Version (Windows 11 or higher, 26H2, 2009) [2.8s]
+
+[!] Android toolchain - develop for Android devices (Android SDK version 36.1.0) [6.5s]
+    ΓÇó Android SDK at D:\dev\android-sdk
+    ΓÇó Emulator version unknown
+    ΓÇó Platform android-36, build-tools 36.1.0
+    ΓÇó Java binary at: D:\dev\jdk-17\bin\java
+      This JDK is specified in your Flutter configuration.
+      To change the current JDK, run: `flutter config --jdk-dir="path/to/jdk"`.
+    ΓÇó Java version OpenJDK Runtime Environment Microsoft-16142590 (build 17.0.21.1+2-LTS)
+    ! Some Android licenses not accepted. To resolve this, run: flutter doctor --android-licenses
+
+[Γ£ô] Chrome - develop for the web [693ms]
+    ΓÇó Chrome at C:\Program Files\Google\Chrome\Application\chrome.exe
+
+[!] Visual Studio - develop Windows apps (Visual Studio Build Tools 2022 17.13.5) [691ms]
+    ΓÇó Visual Studio at C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools
+    ΓÇó Visual Studio Build Tools 2022 version 17.13.35919.96
+    ! Unable to locate a Windows 10 SDK. If building fails, install the Windows 10 SDK in Visual Studio.
+
+[Γ£ô] Connected device (3 available) [4.2s]
+    ΓÇó Windows (desktop) ΓÇó windows ΓÇó windows-x64    ΓÇó Microsoft Windows [Version 10.0.26300.10253]
+    ΓÇó Chrome (web)      ΓÇó chrome  ΓÇó web-javascript ΓÇó Google Chrome 155.0.8059.39
+    ΓÇó Edge (web)        ΓÇó edge    ΓÇó web-javascript ΓÇó Microsoft Edge 159.0.4402.78
+
+[Γ£ô] Network resources [24.3s]
+    ΓÇó All expected network resources are available.
+
+! Doctor found issues in 2 categories.
+7. Create the Flutter app in D:\RD Tech Enterprise\Projects\paisapal? Your designs and docs stay as they are. -> yes
+  The app is created.
+
+Finished. Close and reopen VS Code so it sees the new PATH.
