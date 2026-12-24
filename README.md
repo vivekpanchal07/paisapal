@@ -1,17 +1,19 @@
-# paisapal
+# PaisaPal
 
-A new Flutter project.
+Android app for personal expenses, budgets and splitting bills with friends.
+It reads bank SMS on the phone and asks which category each payment belongs to.
+For private use, installed as an APK.
 
-## Getting Started
+- Set up a laptop: [SETUP.md](SETUP.md)
+- What the app does: [docs/features.md](docs/features.md)
+- Data and money rules: [docs/database.md](docs/database.md)
+- Design: [docs/design.md](docs/design.md) and `design/screens/`
+- Order of work: [docs/build-plan.md](docs/build-plan.md)
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Everyday commands
+```
+flutter run                          # on a phone connected by USB
+dart run build_runner build          # after changing lib/data/tables.dart
+dart format . ; flutter analyze ; flutter test
+flutter build apk --release          # APK to install from a file
+```

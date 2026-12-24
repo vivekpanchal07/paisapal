@@ -1,0 +1,8 @@
+# expect: debit 200.00 | merchant: metro@ybl | digits: 4821 | ref: 634598765432 | date: 2026-12-23 | channel: upi
+Sent Rs.200.00 from Kotak Bank AC X4821 to metro@ybl on 23-12-26.UPI Ref 634598765432. Not you, kotak.com/KBANKT/Fraud
+---
+# expect: credit 600.00 | merchant: aarav@okaxis | digits: 4821 | ref: 634511112222 | date: 2026-12-22 | channel: upi
+Received Rs.600.00 in your Kotak Bank AC X4821 from aarav@okaxis on 22-12-26.UPI Ref:634511112222.
+---
+# expect: debit 2400.00 | merchant: Spice Court | digits: 4821 | ref: 634512345678 | date: 2026-12-22 | channel: upi
+Rs 2,400.00 debited from A/c XX4821 to SPICE COURT via UPI on 22-12-26. Ref 634512345678.

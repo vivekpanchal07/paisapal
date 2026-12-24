@@ -1,0 +1,13 @@
+# expect: debit 450.00 | merchant: Swiggy | digits: 4821 | ref: 634512345678 | date: 2026-12-22 | channel: upi
+INR 450.00 debited
+A/c no. XX4821
+22-12-26 10:15:00
+UPI/P2M/634512345678/SWIGGY
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank
+---
+# expect: debit 2400.00 | merchant: Spice Court | ref: 634512345679 | channel: upi
+INR 2,400.00 debited A/c no. XX4821 22-12-26 21:40:12 UPI/P2M/634512345679/SPICE COURT Not you? SMS BLOCKUPI to 919951860002
+---
+# expect: ignored promotion
+Win cashback up to Rs 100 on your next UPI payment with Axis Bank. Offer valid till 31 Dec.

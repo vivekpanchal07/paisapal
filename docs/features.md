@@ -37,7 +37,7 @@
 - Export to Excel.
 
 ## Later
-Push notifications (FCM), own server, recurring bills, savings goals, EMIs, receipt scanning, family budget, iPhone.
+Reading notifications as a second source next to SMS (bank alerts sent as RCS in Google Messages, and GPay, PhonePe, Paytm and bank-app notifications), because some banks send fewer SMS. Push notifications (FCM), own server, recurring bills, savings goals, EMIs, receipt scanning, family budget, iPhone.
 
 ## Not designed yet
 Add cash expense, edit budgets, new group, accounts, reports, app lock, backup, sign-in, settings, empty states, dark mode.

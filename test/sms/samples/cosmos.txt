@@ -1,0 +1,5 @@
+# expect: debit 80.00 | merchant: dhruv | digits: 1234 | ref: 635700000001 | date: 2026-12-23 | channel: upi
+Your A/c X1234 is debited by INR. 80.00 on 23/12/26 for UPI/635700000001/dhruv. A/c bal is INR. 1000.00 Cr. If not you? call 18002330234 -Cosmos Bank
+---
+# expect: credit 250.00 | merchant: aarav | digits: 1234 | ref: 635700000002 | date: 2026-12-23 | channel: upi
+Your A/c X1234 is credited by INR. 250.00 on 23/12/26 for UPI/635700000002/aarav. A/c bal is INR. 1250.00 Cr. If not you? call 18002330234 -Cosmos Bank
