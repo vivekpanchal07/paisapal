@@ -207,11 +207,29 @@ class _RecentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isIncome = tx.type == TransactionType.income;
-    final what = tx.categoryName ?? (isIncome ? 'Money in' : 'No category');
-    final when = tx.isShared
-        ? 'your share of ${tx.amount.format()}'
-        : dayLabel(tx.occurredAt, now);
-    final amount = isIncome ? '+${tx.amount.format()}' : tx.myShare.format();
+    final isTransfer = tx.type == TransactionType.transfer;
+    final day = dayLabel(tx.occurredAt, now);
+
+    // Transfers and card bills show their amount but say they are not
+    // spending (rule 4). Refunds show the part that came back to the user.
+    final String subtitle;
+    final String amount;
+    if (isTransfer) {
+      subtitle = 'Not spending, $day';
+      amount = tx.amount.format();
+    } else if (tx.isRefund) {
+      subtitle = '${tx.categoryName ?? 'Refund'}, refund, $day';
+      amount = '+${(-tx.myShare).format()}';
+    } else if (isIncome) {
+      subtitle = 'Money in, $day';
+      amount = '+${tx.amount.format()}';
+    } else {
+      final what = tx.categoryName ?? 'No category';
+      subtitle = tx.isShared
+          ? '$what, your share of ${tx.amount.format()}'
+          : '$what, $day';
+      amount = tx.myShare.format();
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
@@ -226,7 +244,7 @@ class _RecentRow extends StatelessWidget {
               children: [
                 Text(tx.title, style: mukta(16, FontWeight.w600)),
                 Text(
-                  '$what, $when',
+                  subtitle,
                   style: mukta(14, FontWeight.w400, color: AppColors.mutedText),
                 ),
               ],

@@ -32,10 +32,19 @@ final class SmsNotTransaction extends SmsSaveResult {
 
 /// Saved, and a pending transaction was created.
 final class SmsPending extends SmsSaveResult {
-  const SmsPending(this.transaction, {this.suggestedCategory});
+  const SmsPending(
+    this.transaction, {
+    this.suggestedCategory,
+    this.possibleDuplicate,
+    this.hint = SortHint.none,
+  });
 
   final MoneyTransaction transaction;
   final Category? suggestedCategory;
+
+  /// Set when an earlier payment looks like the same one. The app asks.
+  final MoneyTransaction? possibleDuplicate;
+  final SortHint hint;
 }
 
 abstract interface class TransactionRepository {
@@ -63,13 +72,32 @@ abstract interface class TransactionRepository {
   /// Money in: marked as seen. It has no category and is never spending.
   Future<void> markIncomeSorted(String transactionId);
 
+  /// "Not an expense". A transfer or card bill keeps the amount but counts
+  /// nothing as spending. When [partnerId] is the other half (the money
+  /// arriving in the other account), that half is set aside so the transfer
+  /// is not counted twice.
+  Future<void> markNotExpense(
+    String transactionId,
+    NotExpenseKind kind, {
+    String? partnerId,
+  });
+
+  /// "Same payment": this one is a second message about an earlier payment.
+  Future<void> markDuplicate(String transactionId);
+
+  /// Links a refund to the payment it gives back for. The refund takes the
+  /// user's part of it off that payment's category.
+  Future<void> linkRefund(String refundId, String originalId);
+
+  /// Saves "Always use [categoryId] for [merchant]".
+  Future<void> saveMerchantRule(String merchant, String categoryId);
+
+  /// Everything the Sort screen shows for one waiting payment.
+  Future<SortDetails?> sortDetails(String transactionId);
+
   Future<MoneyTransaction?> byId(String id);
 
   Stream<MoneyTransaction?> watchById(String id);
-
-  /// The SMS text a transaction came from, to show on the Sort screen.
-  /// Stays on this phone.
-  Future<String?> smsBodyFor(String transactionId);
 
   /// Sum of `my_share_paise` for sorted expenses in the local calendar month
   /// that contains [anyDayInMonth]. Pending payments are left out.

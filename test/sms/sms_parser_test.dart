@@ -50,13 +50,16 @@ void main() {
           final colon = field.indexOf(':');
           final key = field.substring(0, colon).trim();
           final raw = field.substring(colon + 1).trim();
-          final want = raw == 'none' ? null : raw;
+          // "none" means an empty field, except for hints, which have a
+          // value called none.
+          final want = raw == 'none' && key != 'hint' ? null : raw;
           final got = switch (key) {
             'merchant' => result.merchant,
             'digits' => result.lastDigits,
             'ref' => result.referenceNo,
             'channel' => result.channel?.name,
             'date' => result.date?.toIso8601String().substring(0, 10),
+            'hint' => result.hint.name,
             _ => throw ArgumentError('Unknown field "$key" in $bank'),
           };
           expect(got, want, reason: '$key in $result');

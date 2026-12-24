@@ -7,5 +7,8 @@ Dear Customer, Acct XX123 is credited with Rs 1,500.00 on 20-Dec-26 by NEFT. Avl
 # expect: ignored failed
 Your transaction of Rs 450.00 at SWIGGY using ICICI Bank Card XX9876 was declined.
 ---
+# expect: ignored upcoming
+Your UPI txn of Rs 450.00 failed. The amount will be reversed to your ICICI Bank Acct XX123 within 2 days.
+---
 # expect: ignored paymentRequest
 aarav@okicici has requested money of Rs 500.00 from you. On approving, the amount will be debited from your ICICI Bank A/c.

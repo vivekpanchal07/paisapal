@@ -75,9 +75,14 @@ final transactionProvider = StreamProvider.family<MoneyTransaction?, String>(
   (ref, id) => ref.watch(transactionRepositoryProvider).watchById(id),
 );
 
-final smsBodyProvider = FutureProvider.family<String?, String>(
-  (ref, id) => ref.watch(transactionRepositoryProvider).smsBodyFor(id),
-);
+/// What the Sort screen shows for one payment. Read again each time the
+/// screen opens, and when the payment or the waiting list changes.
+final sortDetailsProvider = FutureProvider.autoDispose
+    .family<SortDetails?, String>((ref, id) {
+      ref.watch(transactionProvider(id));
+      ref.watch(pendingProvider);
+      return ref.watch(transactionRepositoryProvider).sortDetails(id);
+    });
 
 final smsInboxProvider = StreamProvider<List<SmsInboxItem>>(
   (ref) => ref.watch(transactionRepositoryProvider).watchSmsInbox(),

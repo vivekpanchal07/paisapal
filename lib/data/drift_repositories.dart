@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../core/money.dart';
 import '../domain/categories.dart';
+import '../domain/merchant_key.dart';
 import '../domain/models.dart';
 import '../domain/repositories.dart';
 import '../sms/sms_parser.dart';
@@ -153,7 +154,15 @@ class DriftTransactionRepository implements TransactionRepository {
     }
 
     final isDebit = parsed.kind == SmsKind.debit;
+    final type = isDebit ? TransactionType.expense : TransactionType.income;
     final amount = parsed.amountPaise!;
+
+    // A second message about a payment already saved, with the same
+    // reference number. The SMS is kept; no second payment is made.
+    if (await _sameReference(parsed.referenceNo, type, amount, receivedAt)) {
+      return const SmsDuplicate();
+    }
+
     final now = _now().toUtc();
     final id = newId();
     await _db
@@ -161,7 +170,7 @@ class DriftTransactionRepository implements TransactionRepository {
         .insert(
           TransactionsCompanion.insert(
             id: id,
-            type: isDebit ? TransactionType.expense : TransactionType.income,
+            type: type,
             status: TransactionStatus.pending,
             accountId: Value(await _accountFor(parsed)),
             amountPaise: amount,
@@ -177,18 +186,141 @@ class DriftTransactionRepository implements TransactionRepository {
           ),
         );
 
-    Category? suggested;
-    final guess = isDebit ? guessCategory(parsed.merchant) : null;
-    if (guess != null) {
-      final row =
-          await (_db.select(_db.categories)
-                ..where((c) => c.name.equals(guess))
-                ..where((c) => c.archived.equals(false))
-                ..limit(1))
-              .getSingleOrNull();
-      if (row != null) suggested = _category(row);
+    final tx = (await byId(id))!;
+    final hint = _sortHint(parsed.hint);
+    return SmsPending(
+      tx,
+      suggestedCategory: isDebit && hint == SortHint.none
+          ? (await _suggestionFor(tx.merchant)).$1
+          : null,
+      possibleDuplicate: await _possibleDuplicate(tx),
+      hint: hint,
+    );
+  }
+
+  static SortHint _sortHint(SmsHint hint) => switch (hint) {
+    SmsHint.none => SortHint.none,
+    SmsHint.cardBill => SortHint.cardBill,
+    SmsHint.refund => SortHint.refund,
+  };
+
+  /// Same reference number, same direction, same amount, within 3 days.
+  /// A transfer already confirmed also counts, so its second half is not
+  /// asked about again.
+  Future<bool> _sameReference(
+    String? reference,
+    TransactionType type,
+    int amountPaise,
+    DateTime at,
+  ) async {
+    if (reference == null) return false;
+    final t = _db.transactions;
+    final query = _db.select(t)
+      ..where((r) => r.referenceNo.equals(reference))
+      ..where((r) => r.amountPaise.equals(amountPaise))
+      ..where(
+        (r) =>
+            r.type.equalsValue(type) |
+            r.type.equalsValue(TransactionType.transfer),
+      )
+      ..where(
+        (r) => r.occurredAt.isBetweenValues(
+          at.toUtc().subtract(const Duration(days: 3)),
+          at.toUtc().add(const Duration(days: 3)),
+        ),
+      )
+      ..limit(1);
+    return await query.getSingleOrNull() != null;
+  }
+
+  /// Another SMS payment with the same amount and direction within 10
+  /// minutes, on the same account or where an account is not known. Not
+  /// certain, so the user is asked.
+  Future<MoneyTransaction?> _possibleDuplicate(MoneyTransaction tx) async {
+    if (tx.type == TransactionType.transfer) return null;
+    final t = _db.transactions;
+    final query = _withCategory()
+      ..where(t.id.equals(tx.id).not())
+      ..where(t.type.equalsValue(tx.type))
+      ..where(t.amountPaise.equals(tx.amount.paise))
+      ..where(t.source.equalsValue(TransactionSource.sms))
+      ..where(t.status.equalsValue(TransactionStatus.ignored).not())
+      ..where(
+        t.occurredAt.isBetweenValues(
+          tx.occurredAt.subtract(_sameMoment),
+          tx.occurredAt.add(_sameMoment),
+        ),
+      )
+      ..orderBy([OrderingTerm.asc(t.occurredAt)])
+      ..limit(1);
+    if (tx.accountId != null) {
+      query.where(t.accountId.isNull() | t.accountId.equals(tx.accountId!));
     }
-    return SmsPending((await byId(id))!, suggestedCategory: suggested);
+    final row = await query.getSingleOrNull();
+    return row == null ? null : _fromJoin(row);
+  }
+
+  static const _sameMoment = Duration(minutes: 10);
+
+  /// The other half of a transfer between own accounts or a card bill: the
+  /// same amount going the other way, in another of the user's accounts.
+  Future<MoneyTransaction?> _transferPartner(
+    MoneyTransaction tx,
+    SortHint hint,
+  ) async {
+    final accountId = tx.accountId;
+    if (accountId == null || tx.type == TransactionType.transfer) return null;
+    final other = tx.type == TransactionType.expense
+        ? TransactionType.income
+        : TransactionType.expense;
+    // A card bill can take a day or two to reach the card.
+    final window = hint == SortHint.cardBill
+        ? const Duration(days: 3)
+        : _sameMoment;
+    final t = _db.transactions;
+    final query = _withCategory()
+      ..where(t.type.equalsValue(other))
+      ..where(t.amountPaise.equals(tx.amount.paise))
+      ..where(t.status.equalsValue(TransactionStatus.pending))
+      ..where(t.accountId.isNotNull())
+      ..where(t.accountId.equals(accountId).not())
+      ..where(
+        t.occurredAt.isBetweenValues(
+          tx.occurredAt.subtract(window),
+          tx.occurredAt.add(window),
+        ),
+      )
+      ..orderBy([OrderingTerm.asc(t.occurredAt)])
+      ..limit(1);
+    final row = await query.getSingleOrNull();
+    return row == null ? null : _fromJoin(row);
+  }
+
+  /// A merchant rule's category first, else a keyword guess.
+  Future<(Category?, bool fromRule)> _suggestionFor(String merchant) async {
+    if (merchant.isEmpty) return (null, false);
+    final key = merchantKey(merchant);
+    final rule =
+        await (_db.select(_db.merchantRules).join([
+                innerJoin(
+                  _db.categories,
+                  _db.categories.id.equalsExp(_db.merchantRules.categoryId),
+                ),
+              ])
+              ..where(_db.merchantRules.merchantKey.equals(key))
+              ..where(_db.categories.archived.equals(false)))
+            .getSingleOrNull();
+    if (rule != null) return (_category(rule.readTable(_db.categories)), true);
+
+    final guess = guessCategory(merchant);
+    if (guess == null) return (null, false);
+    final row =
+        await (_db.select(_db.categories)
+              ..where((c) => c.name.equals(guess))
+              ..where((c) => c.archived.equals(false))
+              ..limit(1))
+            .getSingleOrNull();
+    return (row == null ? null : _category(row), false);
   }
 
   /// The account the SMS names by its last digits, created the first time.
@@ -248,6 +380,207 @@ class DriftTransactionRepository implements TransactionRepository {
         );
   }
 
+  Future<void> _write(String id, TransactionsCompanion values) =>
+      (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        values.copyWith(updatedAt: Value(_now().toUtc())),
+      );
+
+  @override
+  Future<void> markNotExpense(
+    String transactionId,
+    NotExpenseKind kind, {
+    String? partnerId,
+  }) async {
+    if (kind == NotExpenseKind.other) {
+      await _write(
+        transactionId,
+        const TransactionsCompanion(
+          status: Value(TransactionStatus.ignored),
+          mySharePaise: Value(0),
+          note: Value('Not spending'),
+        ),
+      );
+      return;
+    }
+
+    final note = kind == NotExpenseKind.cardBill ? 'Card bill' : 'Transfer';
+    await _db.transaction(() async {
+      final tx = await byId(transactionId);
+      if (tx == null) return;
+      final partner = partnerId == null ? null : await byId(partnerId);
+
+      // One row holds the transfer: money out of one account, into the other.
+      final out = tx.type == TransactionType.income && partner != null
+          ? partner
+          : tx;
+      final into = identical(out, tx) ? partner : tx;
+      await _write(
+        out.id,
+        TransactionsCompanion(
+          type: const Value(TransactionType.transfer),
+          status: const Value(TransactionStatus.sorted),
+          mySharePaise: const Value(0),
+          categoryId: const Value(null),
+          note: Value(note),
+          // Money that only arrived (no other half known) has no "from".
+          accountId: Value(
+            out.type == TransactionType.income ? null : out.accountId,
+          ),
+          toAccountId: Value(
+            out.type == TransactionType.income
+                ? out.accountId
+                : into?.accountId,
+          ),
+        ),
+      );
+      // The other half is the same money, so it is set aside.
+      if (into != null) {
+        await _write(
+          into.id,
+          TransactionsCompanion(
+            type: const Value(TransactionType.transfer),
+            status: const Value(TransactionStatus.ignored),
+            mySharePaise: const Value(0),
+            note: Value('$note, other half'),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  Future<void> markDuplicate(String transactionId) => _write(
+    transactionId,
+    const TransactionsCompanion(
+      status: Value(TransactionStatus.ignored),
+      note: Value('Same payment as another message'),
+    ),
+  );
+
+  @override
+  Future<void> linkRefund(String refundId, String originalId) async {
+    final refund = await byId(refundId);
+    final original = await byId(originalId);
+    if (refund == null || original == null || original.amount.isZero) return;
+
+    // The user's part of the money back, in the same ratio as the payment.
+    // ₹1,200 back on a ₹1,200 bill where my share was ₹300 gives ₹300 back.
+    final back = refund.amount > original.amount
+        ? original.amount
+        : refund.amount;
+    final myPart = back.paise * original.myShare.paise ~/ original.amount.paise;
+    await _write(
+      refundId,
+      TransactionsCompanion(
+        type: const Value(TransactionType.expense),
+        status: const Value(TransactionStatus.sorted),
+        mySharePaise: Value(-myPart),
+        categoryId: Value(original.categoryId),
+        refundOfId: Value(originalId),
+      ),
+    );
+  }
+
+  @override
+  Future<void> saveMerchantRule(String merchant, String categoryId) async {
+    final key = merchantKey(merchant);
+    if (key.isEmpty) return;
+    final now = _now().toUtc();
+    await _db
+        .into(_db.merchantRules)
+        .insert(
+          MerchantRulesCompanion.insert(
+            id: newId(),
+            merchantKey: key,
+            categoryId: categoryId,
+            updatedAt: now,
+          ),
+          onConflict: DoUpdate(
+            (old) => MerchantRulesCompanion(
+              categoryId: Value(categoryId),
+              updatedAt: Value(now),
+            ),
+            target: [_db.merchantRules.merchantKey],
+          ),
+        );
+  }
+
+  @override
+  Future<SortDetails?> sortDetails(String transactionId) async {
+    final tx = await byId(transactionId);
+    if (tx == null) return null;
+    final body = await _smsBody(transactionId);
+    final hint = body == null ? SortHint.none : _sortHint(parseSms(body).hint);
+    final pending = tx.status == TransactionStatus.pending;
+    final suggestion = tx.type == TransactionType.expense
+        ? await _suggestionFor(tx.merchant)
+        : (null, false);
+    final partner = pending ? await _transferPartner(tx, hint) : null;
+
+    return SortDetails(
+      transaction: tx,
+      smsBody: body,
+      hint: hint,
+      suggested: suggestion.$1,
+      fromRule: suggestion.$2,
+      possibleDuplicate: pending ? await _possibleDuplicate(tx) : null,
+      transferPartner: partner,
+      accountName: await _accountName(tx.accountId),
+      partnerAccountName: await _accountName(partner?.accountId),
+      refundCandidates: pending && hint == SortHint.refund
+          ? await _refundCandidates(tx)
+          : const [],
+    );
+  }
+
+  Future<String?> _smsBody(String transactionId) async {
+    final s = _db.smsMessages;
+    final t = _db.transactions;
+    final query = _db.select(s).join([innerJoin(t, t.smsId.equalsExp(s.id))])
+      ..where(t.id.equals(transactionId));
+    final row = await query.getSingleOrNull();
+    return row?.readTable(s).body;
+  }
+
+  Future<String?> _accountName(String? id) async {
+    if (id == null) return null;
+    final row = await (_db.select(
+      _db.accounts,
+    )..where((a) => a.id.equals(id))).getSingleOrNull();
+    return row?.name;
+  }
+
+  /// Sorted payments from the last 90 days with the same merchant or the
+  /// same amount, newest first.
+  Future<List<MoneyTransaction>> _refundCandidates(
+    MoneyTransaction refund,
+  ) async {
+    final t = _db.transactions;
+    final query = _withCategory()
+      ..where(t.type.equalsValue(TransactionType.expense))
+      ..where(t.status.equalsValue(TransactionStatus.sorted))
+      ..where(t.refundOfId.isNull())
+      ..where(t.mySharePaise.isBiggerThanValue(0))
+      ..where(
+        t.occurredAt.isBetweenValues(
+          refund.occurredAt.subtract(const Duration(days: 90)),
+          refund.occurredAt,
+        ),
+      )
+      ..orderBy([OrderingTerm.desc(t.occurredAt)])
+      ..limit(200);
+    final key = refund.merchant.isEmpty ? null : merchantKey(refund.merchant);
+    final rows = (await query.get()).map(_fromJoin);
+    return rows
+        .where(
+          (p) =>
+              p.amount == refund.amount ||
+              (key != null && merchantKey(p.merchant) == key),
+        )
+        .take(5)
+        .toList();
+  }
+
   JoinedSelectStatement<HasResultSet, dynamic> _withCategory() =>
       _db.select(_db.transactions).join([
         leftOuterJoin(
@@ -273,16 +606,6 @@ class DriftTransactionRepository implements TransactionRepository {
       (_withCategory()..where(_db.transactions.id.equals(id)))
           .watchSingleOrNull()
           .map((row) => row == null ? null : _fromJoin(row));
-
-  @override
-  Future<String?> smsBodyFor(String transactionId) async {
-    final s = _db.smsMessages;
-    final t = _db.transactions;
-    final query = _db.select(s).join([innerJoin(t, t.smsId.equalsExp(s.id))])
-      ..where(t.id.equals(transactionId));
-    final row = await query.getSingleOrNull();
-    return row?.readTable(s).body;
-  }
 
   @override
   Stream<Money> watchSpentInMonth(DateTime anyDayInMonth) {
@@ -390,4 +713,6 @@ MoneyTransaction _transaction(TransactionRow r, CategoryRow? c) =>
       categoryId: r.categoryId,
       categoryName: c?.name,
       referenceNo: r.referenceNo,
+      toAccountId: r.toAccountId,
+      refundOfId: r.refundOfId,
     );

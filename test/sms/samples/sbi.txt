@@ -10,6 +10,12 @@ Rs.1,299.00 spent on your SBI Credit Card ending 9876 at AMAZON on 22/12/26. Trx
 # expect: debit 2000.00 | merchant: ATM | digits: 4821 | date: 2026-12-21 | channel: atm
 Rs.2,000.00 withdrawn at ATM S1AW000123 from A/c XX4821 on 21-12-26. Avl Bal Rs.10,345.00. -SBI
 ---
+# expect: debit 5000.00 | digits: 4821 | ref: 634599990001 | date: 2026-12-22 | hint: cardBill
+Rs 5,000.00 debited from A/c XX4821 on 22-12-26 towards HDFC Bank Credit Card bill payment. Ref 634599990001. -SBI
+---
+# expect: credit 450.00 | digits: 4821 | hint: refund
+Rs 450.00 reversed to your A/c XX4821 on 22-12-26 for failed UPI txn Ref 634512345678. -SBI
+---
 # expect: ignored notTransaction
 Available balance in your A/c XX4821 is Rs 12,345.00 as on 22-12-26. -SBI
 ---

@@ -13,7 +13,13 @@ Money Received - INR 600.00 in your A/c XX4821 on 22-12-26 from AARAV SHARMA (aa
 # expect: debit 1299.00 | merchant: Amazon | digits: 9876 | date: 2026-12-22 | channel: card
 Spent INR 1,299.00 on HDFC Bank Credit Card x9876 at AMAZON on 2026-12-22:14:05:11. Avl Lmt: INR 48,701.00. Not you? Call 18002586161
 ---
-# expect: credit 499.00 | merchant: Flipkart | digits: 9876 | date: 2026-12-21 | channel: card
+# expect: credit 5000.00 | digits: 9876 | date: 2026-12-22 | channel: card | hint: cardBill
+Payment of Rs 5,000.00 received towards your HDFC Bank Credit Card x9876 on 22-12-26. Thank you.
+---
+# expect: debit 1299.00 | merchant: Amazon | hint: none
+Spent INR 1,299.00 on HDFC Bank Credit Card x9876 at AMAZON on 2026-12-22.
+---
+# expect: credit 499.00 | merchant: Flipkart | digits: 9876 | date: 2026-12-21 | channel: card | hint: refund
 Refund of Rs 499.00 from FLIPKART has been credited to your HDFC Bank Credit Card x9876 on 21-12-26.
 ---
 # expect: ignored otp

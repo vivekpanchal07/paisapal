@@ -19,7 +19,8 @@ ParsedSms parseSms(String body) {
   if (_upcoming.hasMatch(text)) {
     return const ParsedSms.ignored(IgnoreReason.upcoming);
   }
-  if (_failed.hasMatch(text)) {
+  // "Rs 450 reversed to your A/c for failed txn" is money back, not a failure.
+  if (_failed.hasMatch(text) && !_refund.hasMatch(text)) {
     return const ParsedSms.ignored(IgnoreReason.failed);
   }
   if (_promotion.hasMatch(text)) {
@@ -41,7 +42,24 @@ ParsedSms parseSms(String body) {
     referenceNo: _firstGroup(_reference, text),
     date: _date(text),
     channel: channel,
+    hint: _hint(text, kind),
   );
+}
+
+// ---- Hints -------------------------------------------------------------
+
+final _cardBill = _re(
+  r'(credit\s*card\s*(bill\s*)?payment|card\s*bill|'
+  r'towards\s+(your\s+)?([a-z]+\s+){0,3}credit\s*card|'
+  r'payment\s+(of\s+(\S+\s+){1,2})?received\s+(on|towards|for)\s+(your\s+)?'
+  r'([a-z]+\s+){0,3}card)',
+);
+final _refund = _re(r'\b(refund(ed)?|reversed|reversal)\b');
+
+SmsHint _hint(String text, SmsKind kind) {
+  if (_cardBill.hasMatch(text)) return SmsHint.cardBill;
+  if (kind == SmsKind.credit && _refund.hasMatch(text)) return SmsHint.refund;
+  return SmsHint.none;
 }
 
 RegExp _re(String pattern) => RegExp(pattern, caseSensitive: false);
@@ -54,7 +72,8 @@ final _request = _re(
   r'payment request)\b',
 );
 final _upcoming = _re(
-  r'\b(will be (auto[- ]?)?debited|will be deducted|minimum amount due|'
+  r'\b(will be (auto[- ]?)?debited|will be deducted|'
+  r'will be (reversed|refunded|credited)|minimum amount due|'
   r'total amount due|due on|due date|is due)\b',
 );
 final _failed = _re(

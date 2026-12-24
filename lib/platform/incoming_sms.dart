@@ -19,8 +19,6 @@ Future<SmsSaveResult> handleIncomingSms({
     sentAt: sentAt,
     receivedAt: receivedAt,
   );
-  if (result case SmsPending(:final transaction, :final suggestedCategory)) {
-    await SortNotifications.showFor(transaction, suggested: suggestedCategory);
-  }
+  if (result is SmsPending) await SortNotifications.showFor(result);
   return result;
 }

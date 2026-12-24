@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paisapal/app/app.dart';
+import 'package:paisapal/core/money.dart';
 import 'package:paisapal/data/database.dart';
 import 'package:paisapal/data/drift_repositories.dart';
 import 'package:paisapal/domain/models.dart';
@@ -150,5 +151,101 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 of 1 to sort'), findsOneWidget);
     expect(tx.id, isNotEmpty);
+  });
+
+  testWidgets('"Not an expense" sets a card bill aside as no spending', (
+    tester,
+  ) async {
+    final tx = await save(_cosmos);
+    await open(tester, '/sort/${tx.id}');
+
+    await tester.tap(find.text('Not an expense'));
+    await tester.pumpAndSettle();
+    expect(find.text('What is this payment?'), findsOneWidget);
+    await tester.tap(find.text('Credit card bill'));
+    await tester.pumpAndSettle();
+
+    final saved = await DriftTransactionRepository(db).byId(tx.id);
+    expect(saved!.type, TransactionType.transfer);
+    expect(saved.myShare.isZero, isTrue);
+    expect(cancelled, [tx.id]);
+    expect(find.text('Spent this month'), findsOneWidget);
+    expect(find.text('Not spending, today'), findsOneWidget);
+  });
+
+  testWidgets('asks "Same payment?" and sets the second one aside', (
+    tester,
+  ) async {
+    final first = await save(_swiggy);
+    final second = await save(
+      'Rs 450.00 debited from A/c XX1234 to SWIGGY via UPI on 22-12-26.',
+      minute: 2,
+    );
+    await open(tester, '/sort/${second.id}');
+
+    expect(find.textContaining('Same payment as ₹450'), findsOneWidget);
+    await tester.tap(find.text('Same payment'));
+    await tester.pumpAndSettle();
+
+    expect(
+      (await DriftTransactionRepository(db).byId(second.id))!.status,
+      TransactionStatus.ignored,
+    );
+    // The first one is still waiting, and opens next.
+    expect(find.text('1 of 1 to sort'), findsOneWidget);
+    expect(first.id, isNotEmpty);
+  });
+
+  testWidgets('a refund linked on the screen lowers the month total', (
+    tester,
+  ) async {
+    final repo = DriftTransactionRepository(db, clock: () => fakeNow);
+    final shopping = (await DriftCategoryRepository(
+      db,
+    ).active()).firstWhere((c) => c.name == 'Shopping');
+    await repo.addCashExpense(
+      amount: const Money(49900),
+      categoryId: shopping.id,
+      whatFor: 'Flipkart',
+      occurredAt: fakeNow.subtract(const Duration(minutes: 30)),
+    );
+    final refund = await save(
+      'Refund of Rs 499.00 from FLIPKART has been credited to your HDFC Bank '
+      'Credit Card x9876 on 23-12-26.',
+    );
+
+    // Live queries (watch…) are not read here: under the test clock they
+    // wait for a timer that never runs. The saved row and the screen are
+    // checked instead.
+    await open(tester, '/sort/${refund.id}');
+    expect(find.text('Refund of which payment?'), findsOneWidget);
+    expect(find.text('₹499 Flipkart'), findsOneWidget);
+    await tapSave(tester, 'Save refund');
+
+    final linked = (await repo.byId(refund.id))!;
+    expect(linked.isRefund, isTrue);
+    expect(linked.myShare, const Money(-49900));
+    // Home: ₹499 spent, ₹499 back.
+    expect(find.text('Spent this month'), findsOneWidget);
+    expect(find.text('₹0'), findsOneWidget);
+    expect(find.text('Shopping, refund, today'), findsOneWidget);
+  });
+
+  testWidgets('"Always use" saves a rule for next time', (tester) async {
+    final tx = await save(_cosmos);
+    await open(tester, '/sort/${tx.id}');
+    await tester.tap(find.text('Fun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Always use Fun for dhruv'));
+    await tester.pumpAndSettle();
+    await tapSave(tester, 'Save as mine');
+
+    final next = await save(
+      'Your A/c X1234 is debited by INR. 120.00 on 23/12/26 for '
+      'UPI/635700000002/dhruv. -Cosmos Bank',
+      minute: 30,
+    );
+    final details = await DriftTransactionRepository(db).sortDetails(next.id);
+    expect(details!.suggested?.name, 'Fun');
   });
 }

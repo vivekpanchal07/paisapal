@@ -63,6 +63,8 @@ class MoneyTransaction {
     this.categoryId,
     this.categoryName,
     this.referenceNo,
+    this.toAccountId,
+    this.refundOfId,
   });
 
   final String id;
@@ -85,15 +87,82 @@ class MoneyTransaction {
   final String? categoryName;
   final String? referenceNo;
 
-  /// The name to show: the merchant, or else the category.
-  String get title => merchant.isNotEmpty
-      ? merchant
-      : (categoryName ??
-            (type == TransactionType.income ? 'Money in' : 'Payment'));
+  /// For a transfer or card bill: where the money went.
+  final String? toAccountId;
+
+  /// For a refund: the payment it gives money back for.
+  final String? refundOfId;
+
+  bool get isRefund => refundOfId != null;
+
+  /// The name to show: the merchant, or else what kind of row it is.
+  String get title {
+    if (merchant.isNotEmpty) return merchant;
+    if (type == TransactionType.transfer && note.isNotEmpty) return note;
+    return categoryName ??
+        (type == TransactionType.income ? 'Money in' : 'Payment');
+  }
 
   /// True when the user paid more than their own share, as in a split.
-  bool get isShared => type == TransactionType.expense && myShare != amount;
+  bool get isShared =>
+      type == TransactionType.expense && !isRefund && myShare != amount;
 }
+
+/// What "Not an expense" can mean. None of them count as spending.
+enum NotExpenseKind {
+  /// Money moved between the user's own accounts.
+  ownTransfer,
+
+  /// Paying off a credit card.
+  cardBill,
+
+  /// Anything else that is not spending. Saved as ignored.
+  other,
+}
+
+/// Everything the Sort screen needs about one waiting payment.
+class SortDetails {
+  const SortDetails({
+    required this.transaction,
+    this.smsBody,
+    this.hint = SortHint.none,
+    this.suggested,
+    this.fromRule = false,
+    this.possibleDuplicate,
+    this.transferPartner,
+    this.accountName,
+    this.partnerAccountName,
+    this.refundCandidates = const [],
+  });
+
+  final MoneyTransaction transaction;
+
+  /// Stays on this phone.
+  final String? smsBody;
+  final SortHint hint;
+
+  /// The category to pick first: from a merchant rule, else a keyword guess.
+  final Category? suggested;
+
+  /// True when [suggested] came from an "Always use …" rule.
+  final bool fromRule;
+
+  /// An earlier payment that looks like the same one (same amount and
+  /// direction within a few minutes).
+  final MoneyTransaction? possibleDuplicate;
+
+  /// The other half of what looks like a transfer between own accounts or a
+  /// card bill: same amount, the other direction, another account.
+  final MoneyTransaction? transferPartner;
+  final String? accountName;
+  final String? partnerAccountName;
+
+  /// For a refund: recent payments it could be giving money back for.
+  final List<MoneyTransaction> refundCandidates;
+}
+
+/// What the message's wording suggests, as worked out by the parser.
+enum SortHint { none, cardBill, refund }
 
 /// A received bank SMS and the transaction it became, if any. Used by the
 /// Sort tab's test list.

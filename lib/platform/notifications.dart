@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../data/database.dart';
 import '../data/drift_repositories.dart';
 import '../domain/models.dart';
+import '../domain/repositories.dart';
 
 /// The "Which category?" notification.
 abstract final class SortNotifications {
@@ -18,6 +19,8 @@ abstract final class SortNotifications {
   static const _split = 'split';
   static const _more = 'more';
   static const _categoryPrefix = 'cat:';
+  static const _duplicate = 'duplicate';
+  static const _cardBill = 'card_bill';
 
   /// Call once in every isolate that shows notifications. [onOpen] is only
   /// needed in the app itself.
@@ -52,33 +55,66 @@ abstract final class SortNotifications {
   static int idFor(String transactionId) =>
       int.parse(transactionId.replaceAll('-', '').substring(0, 7), radix: 16);
 
-  static Future<void> showFor(
-    MoneyTransaction tx, {
-    Category? suggested,
-  }) async {
+  /// The notification for a payment that was just saved: "Which category?",
+  /// or a question when it looks like a duplicate, a card bill or a refund.
+  static Future<void> showFor(SmsPending result) async {
+    final tx = result.transaction;
     final amount = tx.amount.format();
     final merchant = tx.merchant;
     final isExpense = tx.type == TransactionType.expense;
+    final suggested = result.suggestedCategory;
 
-    final title = isExpense
-        ? (merchant.isEmpty ? '$amount paid' : '$amount at $merchant')
-        : (merchant.isEmpty ? '$amount received' : '$amount from $merchant');
-    final body = isExpense ? 'Which category?' : 'Money received. What is it?';
-
-    final actions = [
-      if (isExpense && suggested != null)
-        AndroidNotificationAction(
-          '$_categoryPrefix${suggested.id}',
-          suggested.name,
-        ),
-      if (isExpense)
+    final String title;
+    final String body;
+    final List<AndroidNotificationAction> actions;
+    if (result.possibleDuplicate case final earlier?) {
+      title = '$amount again?';
+      body = earlier.merchant.isEmpty
+          ? 'Looks like the same payment as a moment ago.'
+          : 'Looks like the same payment as ${earlier.merchant}.';
+      actions = const [
+        AndroidNotificationAction(_duplicate, 'Same payment'),
+        AndroidNotificationAction(_more, 'Different', showsUserInterface: true),
+      ];
+    } else if (result.hint == SortHint.cardBill) {
+      title = '$amount card bill?';
+      body = 'Paying a credit card bill does not count as spending.';
+      actions = const [
+        AndroidNotificationAction(_cardBill, 'Card bill'),
+        AndroidNotificationAction(_more, 'More', showsUserInterface: true),
+      ];
+    } else if (result.hint == SortHint.refund) {
+      title = merchant.isEmpty
+          ? '$amount refund'
+          : '$amount refund from $merchant';
+      body = 'Which payment was it for?';
+      actions = const [
+        AndroidNotificationAction(_more, 'Choose', showsUserInterface: true),
+      ];
+    } else {
+      title = isExpense
+          ? (merchant.isEmpty ? '$amount paid' : '$amount at $merchant')
+          : (merchant.isEmpty ? '$amount received' : '$amount from $merchant');
+      body = isExpense ? 'Which category?' : 'Money received. What is it?';
+      actions = [
+        if (isExpense && suggested != null)
+          AndroidNotificationAction(
+            '$_categoryPrefix${suggested.id}',
+            suggested.name,
+          ),
+        if (isExpense)
+          const AndroidNotificationAction(
+            _split,
+            'Split',
+            showsUserInterface: true,
+          ),
         const AndroidNotificationAction(
-          _split,
-          'Split',
+          _more,
+          'More',
           showsUserInterface: true,
         ),
-      const AndroidNotificationAction(_more, 'More', showsUserInterface: true),
-    ];
+      ];
+    }
 
     await _plugin.show(
       id: idFor(tx.id),
@@ -110,21 +146,42 @@ abstract final class SortNotifications {
   }
 }
 
-/// A category button. Runs in its own engine, often while the app is closed.
+/// A button that answers without opening the app: a category, "Same
+/// payment" or "Card bill". Runs in its own engine, often while the app is
+/// closed.
 @pragma('vm:entry-point')
 Future<void> onNotificationActionInBackground(NotificationResponse r) async {
   final id = r.payload;
   final action = r.actionId;
   if (id == null || action == null) return;
-  if (!action.startsWith(SortNotifications._categoryPrefix)) return;
+  const prefix = SortNotifications._categoryPrefix;
+  final known =
+      action.startsWith(prefix) ||
+      action == SortNotifications._duplicate ||
+      action == SortNotifications._cardBill;
+  if (!known) return;
 
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
   final db = AppDatabase();
   try {
-    await DriftTransactionRepository(
-      db,
-    ).sortInto(id, action.substring(SortNotifications._categoryPrefix.length));
+    final repo = DriftTransactionRepository(db);
+    if (action == SortNotifications._duplicate) {
+      await repo.markDuplicate(id);
+    } else if (action == SortNotifications._cardBill) {
+      // Also sets aside the card's "payment received" half, when it is in.
+      final details = await repo.sortDetails(id);
+      await repo.markNotExpense(
+        id,
+        NotExpenseKind.cardBill,
+        partnerId: details?.transferPartner?.id,
+      );
+      if (details?.transferPartner case final partner?) {
+        await SortNotifications.cancelFor(partner.id);
+      }
+    } else {
+      await repo.sortInto(id, action.substring(prefix.length));
+    }
   } finally {
     await db.close();
   }

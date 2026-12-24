@@ -21,3 +21,4 @@ Rs 2,400.00 debited from A/c XX4821 to SPICE COURT via UPI on 22-12-26.
 - The other fields are optional. A field you leave out is not checked.
   Write `none` to check that a field is empty, such as `merchant: none`.
 - Channels: `upi`, `card`, `atm`, `netBanking`.
+- Hints: `none`, `cardBill` (paying a credit card bill), `refund`.

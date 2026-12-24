@@ -101,13 +101,21 @@ void main() {
     });
 
     test('the same words sent at another time are a new payment', () async {
+      // No reference number, as for two ₹80 chai payments on one day.
+      const chai = 'Rs 80.00 debited from A/c XX4821 to CHAI POINT via UPI.';
+      await sms(chai);
+      final later = await sms(chai, at: dec23.add(const Duration(hours: 2)));
+      expect(later, isA<SmsPending>());
+      expect(await txs.watchPending().first, hasLength(2));
+    });
+
+    test('the same reference number later is the same payment', () async {
       await sms(_spiceCourt);
       final later = await sms(
         _spiceCourt,
         at: dec23.add(const Duration(hours: 2)),
       );
-      expect(later, isA<SmsPending>());
-      expect(await txs.watchPending().first, hasLength(2));
+      expect(later, isA<SmsDuplicate>());
     });
 
     test('reuses the account with the same last digits', () async {

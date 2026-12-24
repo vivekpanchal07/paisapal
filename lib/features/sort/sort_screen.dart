@@ -36,10 +36,15 @@ class _SortScreenState extends ConsumerState<SortScreen> {
     final result = await ref.read(testMessageProvider)(_message.text);
     if (!mounted) return;
     setState(() => _preview = parseSms(_message.text));
-    if (result is! SmsPending) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Not a payment, so no notification.')),
-      );
+    final note = switch (result) {
+      SmsPending() => null,
+      SmsDuplicate() =>
+        'Already saved: an earlier message has the same reference number, '
+            'so this is the same payment. No second notification.',
+      SmsNotTransaction() => 'Not a payment, so no notification.',
+    };
+    if (note != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
     }
   }
 
@@ -200,9 +205,13 @@ class _InboxRow extends StatelessWidget {
       title = tx.type == TransactionType.expense
           ? (who.isEmpty ? '$amount paid' : '$amount at $who')
           : (who.isEmpty ? '$amount received' : '$amount from $who');
-      status = tx.status == TransactionStatus.pending
-          ? 'Waiting'
-          : (tx.categoryName ?? 'Sorted');
+      status = switch (tx) {
+        MoneyTransaction(status: TransactionStatus.pending) => 'Waiting',
+        MoneyTransaction(status: TransactionStatus.ignored) => 'Set aside',
+        MoneyTransaction(type: TransactionType.transfer) => tx.note,
+        MoneyTransaction(isRefund: true) => 'Refund',
+        _ => tx.categoryName ?? 'Money in',
+      };
     }
 
     final row = Container(

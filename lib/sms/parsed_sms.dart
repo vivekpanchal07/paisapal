@@ -6,6 +6,18 @@ enum SmsKind { debit, credit, ignored }
 /// How the money moved, when the message says so.
 enum PayChannel { upi, card, atm, netBanking }
 
+/// Extra meaning the wording gives a transaction.
+enum SmsHint {
+  none,
+
+  /// Paying a credit card bill, from the bank side or the card side. Not
+  /// spending (rule 4).
+  cardBill,
+
+  /// Money back for an earlier payment.
+  refund,
+}
+
 /// Why a message was not treated as a transaction.
 enum IgnoreReason {
   otp,
@@ -25,6 +37,7 @@ class ParsedSms {
     this.referenceNo,
     this.date,
     this.channel,
+    this.hint = SmsHint.none,
   }) : ignoreReason = null;
 
   const ParsedSms.ignored(IgnoreReason this.ignoreReason)
@@ -34,7 +47,8 @@ class ParsedSms {
       lastDigits = null,
       referenceNo = null,
       date = null,
-      channel = null;
+      channel = null,
+      hint = SmsHint.none;
 
   final SmsKind kind;
   final IgnoreReason? ignoreReason;
@@ -52,12 +66,14 @@ class ParsedSms {
   /// The date written in the message (no time). Null when there is none.
   final DateTime? date;
   final PayChannel? channel;
+  final SmsHint hint;
 
   bool get isTransaction => kind != SmsKind.ignored;
 
   @override
   String toString() => isTransaction
       ? 'ParsedSms($kind, $amountPaise, merchant: $merchant, '
-            'digits: $lastDigits, ref: $referenceNo, date: $date, $channel)'
+            'digits: $lastDigits, ref: $referenceNo, date: $date, $channel, '
+            '$hint)'
       : 'ParsedSms(ignored: $ignoreReason)';
 }
