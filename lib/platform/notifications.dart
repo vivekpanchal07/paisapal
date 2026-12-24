@@ -4,9 +4,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../data/database.dart';
+import '../data/drift_budgets.dart';
 import '../data/drift_repositories.dart';
 import '../domain/models.dart';
 import '../domain/repositories.dart';
+import 'budget_alerts.dart';
 
 /// The "Which category?" notification.
 abstract final class SortNotifications {
@@ -46,6 +48,11 @@ abstract final class SortNotifications {
     }
     return _routeFor(response);
   }
+
+  static const _routePrefix = 'route:';
+
+  /// A payload that opens [route] when the notification is tapped.
+  static String routePayload(String route) => '$_routePrefix$route';
 
   /// Removes a payment's notification once it is sorted in the app.
   static Future<void> cancelFor(String transactionId) =>
@@ -142,6 +149,9 @@ abstract final class SortNotifications {
   static String _routeFor(NotificationResponse r) {
     if (r.actionId == _split) return '/split';
     final id = r.payload;
+    if (id != null && id.startsWith(_routePrefix)) {
+      return id.substring(_routePrefix.length);
+    }
     return id == null || id.isEmpty ? '/sort' : '/sort/$id';
   }
 }
@@ -182,6 +192,9 @@ Future<void> onNotificationActionInBackground(NotificationResponse r) async {
     } else {
       await repo.sortInto(id, action.substring(prefix.length));
     }
+    // A category tap can push a budget past 80% or 100%.
+    await SortNotifications.init();
+    await sendDueBudgetAlerts(DriftBudgetRepository(db), DateTime.now());
   } finally {
     await db.close();
   }

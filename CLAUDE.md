@@ -12,7 +12,7 @@ Private use by the owner and friends, installed as an APK. Not going on the Play
 - `design/screens/*.png`: how each screen should look. `design/html/*.html` has exact sizes and spacing.
 
 ## Rules that must not be broken
-1. **Only the user's share counts against a budget.** Pay 2,400 for four people: Food goes up by 600, and 1,800 is owed back.
+1. **Only the user's share counts against a budget.** Pay 2,400 for four people: Food goes up by 600, and 1,800 is owed back. The one exception is the Accounts section of Budgets, which tracks what left each account, so it uses the full amount.
 2. **Money is an integer number of paise.** Never use `double` for money. Format only when displaying, with Indian grouping (₹1,00,000).
 3. **SMS stays on the phone.** Never upload, log or send message text, bank account digits or personal transactions. Only expenses the user chooses to split go to Firebase.
 4. **Never count money twice.** Transfers between own accounts, credit card bill payments and settlements with friends are not income or spending.
@@ -47,3 +47,4 @@ test/           mirrors lib/
 - Before saying a step is done, run `dart format .`, `flutter analyze` and `flutter test`.
 - When a step is approved, tick it in `docs/build-plan.md`.
 - Ask before changing the database structure, a rule above, or the design.
+- **Do not make design assumptions.** `design/` is the agreed design. If a screen, state or rule is not in it or in `docs/`, ask the user before building it. See "When something is not designed" in `docs/design.md`.

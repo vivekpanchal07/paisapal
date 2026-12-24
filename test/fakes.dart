@@ -30,6 +30,7 @@ List<Override> testOverrides({
   initialLocationProvider.overrideWithValue(start),
   databaseProvider.overrideWithValue(db),
   otherWritersProvider.overrideWithValue(null),
+  budgetAlertsProvider.overrideWithValue(null),
   clockProvider.overrideWithValue(() => fakeNow),
   phoneInfoProvider.overrideWith((ref) async => phone),
   cancelNotificationProvider.overrideWithValue(

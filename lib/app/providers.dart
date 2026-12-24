@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/money.dart';
 import '../data/database.dart';
+import '../data/drift_budgets.dart';
 import '../data/drift_repositories.dart';
+import '../domain/budgets.dart';
+import '../platform/budget_alerts.dart';
 import '../domain/models.dart';
 import '../domain/repositories.dart';
 import '../platform/incoming_sms.dart';
@@ -39,6 +42,40 @@ final otherWritersProvider = Provider<void>((ref) {
   ref.onDispose(() {
     lifecycle.dispose();
     watcher.stop();
+  });
+});
+
+final budgetRepositoryProvider = Provider<BudgetRepository>(
+  (ref) => DriftBudgetRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// This month's budgets, limits and accounts, kept up to date.
+final monthBudgetProvider = StreamProvider<MonthBudget>(
+  (ref) => ref
+      .watch(budgetRepositoryProvider)
+      .watchMonth(ref.watch(clockProvider)()),
+);
+
+/// What the Edit budget screen starts with, read fresh each time it opens.
+final budgetDraftProvider = FutureProvider.autoDispose
+    .family<BudgetDraft, String>(
+      (ref, month) => ref.watch(budgetRepositoryProvider).draft(month),
+    );
+
+/// Sends 80% / 100% alerts whenever this month's numbers change while the
+/// app is open. The notification buttons send their own. Watched by the app
+/// root. Tests replace it with nothing.
+final budgetAlertsProvider = Provider<void>((ref) {
+  ref.listen(monthBudgetProvider, (previous, next) {
+    if (next.hasValue) {
+      sendDueBudgetAlerts(
+        ref.read(budgetRepositoryProvider),
+        ref.read(clockProvider)(),
+      );
+    }
   });
 });
 

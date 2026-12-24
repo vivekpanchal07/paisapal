@@ -52,7 +52,7 @@ void main() {
 
     const screens = {
       'Sort': 'Test a message',
-      'Budgets': 'Coming in step 4.',
+      'Budgets': 'Set budget',
       'Split': 'Coming in step 5.',
       'Home': 'Spent this month',
     };

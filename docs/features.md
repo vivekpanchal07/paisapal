@@ -22,6 +22,14 @@
 - Alert once at 80% and once at 100% for each budget each month.
 - **Safe to spend today** = (monthly budget - user's share spent so far) / days left including today. Round down to a rupee. Never below zero.
 - Payments not sorted yet are left out of the totals. Home shows how many are waiting.
+- Edit budget sets the monthly total, category limits and account amounts. An empty category means no limit. Next month starts with this month's amounts.
+
+**Accounts** (a separate check, on the Budgets tab)
+- For each account the user can set an amount for the month and how much of it to keep aside. Free = amount - kept aside - used.
+- Used is everything that left the account: the full amount of split bills, transfers and card bill payments, sorted or not. Money in, refunds and messages set aside are left out (see `docs/database.md`).
+- It does not change the monthly total, category budgets or Safe to spend today.
+- An account without an amount is not tracked. It shows on Edit budget only.
+- Alert once a month when only the kept-aside money is left.
 
 ### Splitting
 - Friends and groups. Split equally, by amount, by percent or by shares.
@@ -40,5 +48,5 @@
 Reading notifications as a second source next to SMS (bank alerts sent as RCS in Google Messages, and GPay, PhonePe, Paytm and bank-app notifications), because some banks send fewer SMS. Push notifications (FCM), own server, recurring bills, savings goals, EMIs, receipt scanning, family budget, iPhone.
 
 ## Not designed yet
-Add cash expense, edit budgets, new group, accounts, reports, app lock, backup, sign-in, settings, empty states, dark mode.
-Follow `docs/design.md` and show the user a proposal before building these.
+Add cash expense, new group, accounts, reports, app lock, backup, sign-in, settings, empty states, dark mode.
+Follow `docs/design.md` and ask the user before building these.

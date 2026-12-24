@@ -1,59 +1,94 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Budgets</title><style>@font-face{font-family:Mukta;font-weight:400;src:url(../../assets/fonts/Mukta-Regular.ttf)}@font-face{font-family:Mukta;font-weight:500;src:url(../../assets/fonts/Mukta-Medium.ttf)}@font-face{font-family:Mukta;font-weight:600;src:url(../../assets/fonts/Mukta-SemiBold.ttf)}@font-face{font-family:Mukta;font-weight:700;src:url(../../assets/fonts/Mukta-Bold.ttf)}@font-face{font-family:'Baloo 2';font-weight:400 800;src:url(../../assets/fonts/Baloo2.ttf)}body{margin:0}</style></head><body>
-<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F3FA; color: #211C4E; font-family: Mukta, sans-serif; font-size: 16px; line-height: 1.35; display: flex; flex-direction: column">
-<div style="flex: 1; padding: 36px 20px 0; display: flex; flex-direction: column; gap: 18px">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Budgets</title><style>@font-face{font-family:Mukta;font-weight:400;src:url(../../assets/fonts/Mukta-Regular.ttf)}@font-face{font-family:Mukta;font-weight:500;src:url(../../assets/fonts/Mukta-Medium.ttf)}@font-face{font-family:Mukta;font-weight:600;src:url(../../assets/fonts/Mukta-SemiBold.ttf)}@font-face{font-family:Mukta;font-weight:700;src:url(../../assets/fonts/Mukta-Bold.ttf)}@font-face{font-family:'Baloo 2';font-weight:400 800;src:url(../../assets/fonts/Baloo2.ttf)}body{margin:0}input::placeholder{color:#5F5A85;opacity:1}</style></head><body>
+<div style="width: 390px; height: 1060px; box-sizing: border-box; background: #F4F3FA; color: #211C4E; font-family: Mukta, sans-serif; font-size: 16px; line-height: 1.35; display: flex; flex-direction: column">
+
+<div style="flex: 1; padding: 36px 20px 24px; display: flex; flex-direction: column; gap: 18px">
+
 <div style="display: flex; justify-content: space-between; align-items: center">
 <h1 style="margin: 0; font-family: 'Baloo 2', sans-serif; font-weight: 700; font-size: 28px; line-height: 1.1">December budget</h1>
-<button type="button" style="min-height: 44px; border: 0; background: transparent; color: #3730A3; font: 600 16px Mukta, sans-serif; padding: 0 4px">Edit</button>
+<a href="6-edit-budget.html" style="min-height: 44px; display: flex; align-items: center; color: #3730A3; font-weight: 600; text-decoration: none; padding: 0 4px">Edit</a>
 </div>
+
 <div style="background: #FFB31A; border-radius: 24px; padding: 16px 20px; display: flex; align-items: flex-end; justify-content: space-between">
-<div><div style="font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 48px; line-height: 1; letter-spacing: -1px">₹8,640</div><div>left of ₹30,000</div></div>
+<div>
+<div style="font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 48px; line-height: 1; letter-spacing: -1px">₹8,640</div>
+<div>left of ₹30,000</div>
+</div>
 <div style="text-align: right; font-weight: 600">9 days<br>to go</div>
 </div>
+
 <div style="display: flex; flex-direction: column; gap: 17px">
 
 <div>
-<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 700; font-size: 17px">Shopping</span><span style="font-weight: 600; font-size: 15px; color: #B93A0B">₹300 over</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 700; font-size: 17px">Shopping</span><span style="font-weight: 600; font-size: 15px; color: #B93A0B">₹300 over</span></div>
 <div style="height: 10px; border-radius: 5px; background: #DCD9EE; overflow: hidden; margin: 5px 0 4px"><div style="height: 10px; width: 100%; background: #B93A0B"></div></div>
 <div style="font-size: 14px; color: #5F5A85">₹5,300 of ₹5,000</div>
 </div>
 
 <div>
-<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 700; font-size: 17px">Food</span><span style="font-weight: 600; font-size: 15px; color: #B93A0B">Over 80%, ₹1,520 left</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 700; font-size: 17px">Food</span><span style="font-weight: 600; font-size: 15px; color: #B93A0B">Over 80%, ₹1,520 left</span></div>
 <div style="height: 10px; border-radius: 5px; background: #DCD9EE; overflow: hidden; margin: 5px 0 4px"><div style="height: 10px; width: 81%; background: #FF7A45"></div></div>
 <div style="font-size: 14px; color: #5F5A85">₹6,480 of ₹8,000</div>
 </div>
 
 <div>
-<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 700; font-size: 17px">Groceries</span><span style="font-weight: 600; font-size: 15px; color: #211C4E">₹1,750 left</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 700; font-size: 17px">Groceries</span><span style="font-weight: 600; font-size: 15px">₹1,750 left</span></div>
 <div style="height: 10px; border-radius: 5px; background: #DCD9EE; overflow: hidden; margin: 5px 0 4px"><div style="height: 10px; width: 71%; background: #3730A3"></div></div>
 <div style="font-size: 14px; color: #5F5A85">₹4,250 of ₹6,000</div>
 </div>
 
 <div>
-<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 700; font-size: 17px">Travel</span><span style="font-weight: 600; font-size: 15px; color: #211C4E">₹1,870 left</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 700; font-size: 17px">Travel</span><span style="font-weight: 600; font-size: 15px">₹1,870 left</span></div>
 <div style="height: 10px; border-radius: 5px; background: #DCD9EE; overflow: hidden; margin: 5px 0 4px"><div style="height: 10px; width: 53%; background: #3730A3"></div></div>
 <div style="font-size: 14px; color: #5F5A85">₹2,130 of ₹4,000</div>
 </div>
 
 <div>
-<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 700; font-size: 17px">Bills</span><span style="font-weight: 600; font-size: 15px; color: #211C4E">₹2,400 left</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 700; font-size: 17px">Bills</span><span style="font-weight: 600; font-size: 15px">₹2,400 left</span></div>
 <div style="height: 10px; border-radius: 5px; background: #DCD9EE; overflow: hidden; margin: 5px 0 4px"><div style="height: 10px; width: 52%; background: #3730A3"></div></div>
 <div style="font-size: 14px; color: #5F5A85">₹2,600 of ₹5,000</div>
 </div>
 
-<div>
-<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 700; font-size: 17px">Fun</span><span style="font-weight: 600; font-size: 15px; color: #211C4E">₹1,400 left</span></div>
-<div style="height: 10px; border-radius: 5px; background: #DCD9EE; overflow: hidden; margin: 5px 0 4px"><div style="height: 10px; width: 30%; background: #3730A3"></div></div>
-<div style="font-size: 14px; color: #5F5A85">₹600 of ₹2,000</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 4px; border-top: 1px solid #DCD9EE">
+<span style="font-weight: 700; font-size: 17px; padding-top: 12px">Fun</span>
+<span style="font-size: 15px; color: #5F5A85; padding-top: 12px">₹600 spent, no limit</span>
 </div>
 
 </div>
+
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px">
+<div>
+<h2 style="margin: 0; font-family: 'Baloo 2', sans-serif; font-weight: 700; font-size: 22px">Accounts</h2>
+<p style="margin: 0; font-size: 14px; color: #5F5A85">Everything that left the account counts here: full bill amounts, transfers and card bills, sorted or not.</p>
 </div>
+
+<div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 700; font-size: 17px">Bank ••4821</span><span style="font-weight: 600; font-size: 15px">₹6,200 free</span></div>
+<div style="height: 10px; border-radius: 5px; background: #DCD9EE; overflow: hidden; margin: 5px 0 4px; display: flex">
+<div style="height: 10px; width: 18%; background: #3730A3"></div>
+<div style="height: 10px; flex: 1"></div>
+<div style="height: 10px; width: 20%; background: #BDB8FF"></div>
+</div>
+<div style="font-size: 14px; color: #5F5A85">₹1,800 used of ₹8,000 · ₹2,000 kept aside</div>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 700; font-size: 17px">Bank ••7777</span><span style="font-weight: 600; font-size: 15px; color: #B93A0B">Only the kept-aside ₹1,000 is left</span></div>
+<div style="height: 10px; border-radius: 5px; background: #DCD9EE; overflow: hidden; margin: 5px 0 4px; display: flex">
+<div style="height: 10px; width: 80%; background: #B93A0B"></div>
+<div style="height: 10px; width: 20%; background: #BDB8FF"></div>
+</div>
+<div style="font-size: 14px; color: #5F5A85">₹4,000 used of ₹4,000 · ₹1,000 kept aside</div>
+</div>
+</div>
+
+</div>
+
 <nav aria-label="Main" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; padding: 8px 12px 16px; font-size: 14px; font-weight: 600; text-align: center">
 <a href="1-home.html" style="color: #5F5A85; text-decoration: none; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Home</a>
 <a href="2-sort-message.html" style="color: #5F5A85; text-decoration: none; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4z"></path></svg>Sort</a>
 <a href="4-budgets.html" aria-current="page" style="color: #211C4E; text-decoration: none; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #FFE3A8; border-radius: 16px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h6"></path></svg>Budgets</a>
 <a href="5-friends-groups.html" style="color: #5F5A85; text-decoration: none; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="15" cy="9" r="6"></circle><circle cx="9" cy="15" r="6"></circle></svg>Split</a>
 </nav>
+
 </div>
 </body></html>

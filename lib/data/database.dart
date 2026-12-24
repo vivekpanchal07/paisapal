@@ -32,6 +32,7 @@ const _defaultIcons = {
     MerchantRules,
     Budgets,
     BudgetAlerts,
+    AccountBudgets,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -42,14 +43,18 @@ class AppDatabase extends _$AppDatabase {
   /// let them write without "database is locked".
   static QueryExecutor _openOnPhone() => driftDatabase(name: 'paisapal');
 
+  /// 1: the tables of docs/database.md. 2: account_budgets.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
       await _addDefaults();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.createTable(accountBudgets);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA journal_mode = WAL');

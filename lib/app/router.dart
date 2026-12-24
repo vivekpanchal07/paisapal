@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/widgets/app_tab_bar.dart';
 import '../features/budgets/budgets_screen.dart';
+import '../features/budgets/edit_budget_screen.dart';
 import '../features/friends/friends_screen.dart';
 import '../features/home/cash_expense_screen.dart';
 import '../features/home/home_screen.dart';
@@ -42,7 +43,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          _tab('/budgets', const BudgetsScreen()),
+          _tab(
+            '/budgets',
+            const BudgetsScreen(),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (context, state) => const EditBudgetScreen(),
+              ),
+            ],
+          ),
           _tab('/split', const FriendsScreen()),
         ],
       ),

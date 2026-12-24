@@ -8,11 +8,12 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
+import '../../domain/budget_math.dart';
 import '../../domain/models.dart';
 
-/// design/screens/1-home.png. Until budgets (step 4) the header shows what
-/// was spent this month instead of "Safe to spend today", and the
-/// "You get back / You owe" card waits for step 5.
+/// design/screens/1-home.png. With a monthly budget the header shows
+/// "Safe to spend today"; without one, what was spent this month and a link
+/// to set a budget. The "You get back / You owe" card waits for step 5.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -27,7 +28,11 @@ class HomeScreen extends ConsumerWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          _Header(now: now, spent: ref.watch(spentThisMonthProvider).value),
+          _Header(
+            now: now,
+            spent: ref.watch(spentThisMonthProvider).value,
+            total: ref.watch(monthBudgetProvider).value?.total?.use,
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: Column(
@@ -57,13 +62,20 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.now, required this.spent});
+  const _Header({required this.now, required this.spent, this.total});
 
   final DateTime now;
   final Money? spent;
 
+  /// The monthly total, when one is set.
+  final BudgetUse? total;
+
   @override
   Widget build(BuildContext context) {
+    final total = this.total;
+    final muted = mukta(17, FontWeight.w500, color: AppColors.mutedOnInk);
+    final small = mukta(15, FontWeight.w400, color: AppColors.card);
+
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.ink,
@@ -74,7 +86,7 @@ class _Header extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
@@ -98,15 +110,22 @@ class _Header extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               Text(
-                'Spent this month',
-                style: mukta(17, FontWeight.w500, color: AppColors.mutedOnInk),
+                total == null ? 'Spent this month' : 'Safe to spend today',
+                style: muted,
               ),
               // Large amounts shrink to fit rather than clip.
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  (spent ?? Money.zero).format(),
+                  (total == null
+                          ? (spent ?? Money.zero)
+                          : safeToSpendToday(
+                              limit: total.limit,
+                              spent: total.spent,
+                              now: now,
+                            ))
+                      .format(),
                   style: baloo(
                     76,
                     800,
@@ -114,6 +133,50 @@ class _Header extends StatelessWidget {
                   ).copyWith(height: 1, letterSpacing: -2),
                 ),
               ),
+              if (total == null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => context.go('/budgets/edit'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.pal,
+                      minimumSize: const Size(48, 48),
+                      padding: EdgeInsets.zero,
+                      textStyle: mukta(16, FontWeight.w600),
+                    ),
+                    child: const Text('Set a monthly budget'),
+                  ),
+                )
+              else ...[
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: total.fraction,
+                    minHeight: 12,
+                    color: AppColors.marigold,
+                    backgroundColor: AppColors.lineOnInk,
+                    semanticsLabel: 'Monthly budget used',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text(
+                      '${total.spent.format()} of ${total.limit.format()} spent',
+                      style: small,
+                    ),
+                    Text(
+                      total.spent > total.limit
+                          ? '${(total.spent - total.limit).format()} over'
+                          : '${total.left.format()} left',
+                      style: small,
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

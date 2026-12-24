@@ -124,6 +124,30 @@ class BudgetAlerts extends Table {
   Set<Column> get primaryKey => {budgetId, threshold};
 }
 
+/// How much to spend from one account in a month, and how much of it must
+/// stay untouched. Added in database version 2.
+@DataClassName('AccountBudgetRow')
+class AccountBudgets extends Table {
+  TextColumn get id => text()();
+
+  /// YYYY-MM.
+  TextColumn get month => text()();
+  TextColumn get accountId => text().references(Accounts, #id)();
+  IntColumn get amountPaise => integer()();
+  IntColumn get keepAsidePaise => integer().withDefault(const Constant(0))();
+
+  /// When "only the kept-aside money is left" was sent, once a month.
+  DateTimeColumn get alertedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {month, accountId},
+  ];
+}
+
 /// Stored as in docs/database.md: parsed, not_transaction, failed.
 class SmsParseStatusConverter extends TypeConverter<SmsParseStatus, String> {
   const SmsParseStatusConverter();

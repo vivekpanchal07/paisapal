@@ -42,6 +42,10 @@ String dayLabel(DateTime when, DateTime now) {
   return shortDate(d);
 }
 
+/// "December" for "2026-12".
+String monthNameOfKey(String monthKey) =>
+    _months[int.parse(monthKey.substring(5, 7)) - 1];
+
 /// "14:05".
 String clockTime(DateTime when) {
   final d = when.toLocal();

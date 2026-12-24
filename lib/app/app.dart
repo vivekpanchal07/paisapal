@@ -11,6 +11,7 @@ class PaisaPalApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(otherWritersProvider);
+    ref.watch(budgetAlertsProvider);
     return MaterialApp.router(
       title: 'PaisaPal',
       debugShowCheckedModeBanner: false,
