@@ -56,9 +56,10 @@
 - Groups, shared expenses, settle-ups and guests are in Firestore anyway, so they come back with sign-in.
 
 ### Reports and safety
-- Month by category, and month-by-month trend.
-- PIN or fingerprint lock.
-- Export to Excel.
+- **Reports** from the Budgets tab (designs 32–34): a month's total with the month before, each category with its share, the last six months, and a category's payments. Only my share counts; transfers, card bills, settle-ups and payments set aside are left out, and refunds take money off.
+- **App lock** (designs 35–36): the phone's own fingerprint, face or PIN, when the app opens and after 1 minute away. Off until turned on in Settings › Privacy, and only turned on after the phone confirms the owner. PaisaPal stores no PIN.
+- **Export to Excel** (design 36): this month, last month, this year or picked dates, as an .xlsx file through the share sheet. One row per payment (date, what, category, amount, my share, account by its last digits, type, note) and a sheet of category totals. Bank message text is never in the file.
+- Release builds are signed with PaisaPal's own key; see `docs/release.md`.
 
 ## Later
 Reading notifications as a second source next to SMS (bank alerts sent as RCS in Google Messages, and GPay, PhonePe, Paytm and bank-app notifications), because some banks send fewer SMS. Push notifications (FCM), own server, recurring bills, savings goals, EMIs, receipt scanning, family budget, iPhone.

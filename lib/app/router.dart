@@ -8,6 +8,8 @@ import '../features/budgets/budgets_screen.dart';
 import '../features/budgets/edit_budget_screen.dart';
 import '../features/categories/categories_screen.dart';
 import '../features/payment/payment_screen.dart';
+import '../features/reports/report_category_screen.dart';
+import '../features/reports/reports_screen.dart';
 import '../features/friends/add_friend_screen.dart';
 import '../features/friends/add_person_screen.dart';
 import '../features/friends/archived_screen.dart';
@@ -98,6 +100,22 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'edit',
                 builder: (context, state) => const EditBudgetScreen(),
+              ),
+              GoRoute(
+                path: 'reports',
+                builder: (context, state) => const ReportsScreen(),
+                routes: [
+                  // /budgets/reports/2026-12/<categoryId or "none">
+                  GoRoute(
+                    path: ':month/:categoryId',
+                    builder: (context, state) => ReportCategoryScreen(
+                      month: state.pathParameters['month']!,
+                      categoryId: state.pathParameters['categoryId'] == 'none'
+                          ? null
+                          : state.pathParameters['categoryId'],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

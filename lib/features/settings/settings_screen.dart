@@ -8,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../app/app_lock_providers.dart';
 import '../../app/backup_providers.dart';
+import '../../app/providers.dart';
 import '../../app/colors.dart';
 import '../../app/shared_providers.dart';
 import '../../app/theme.dart';
@@ -68,6 +70,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await file.writeAsBytes(bytes, flush: true);
       await SharePlus.instance.share(
         ShareParams(files: [XFile(file.path)], text: 'PaisaPal backup'),
+      );
+    });
+  }
+
+  /// Design 36's sheet: pick the payments, make the file, share it.
+  Future<void> _exportExcel() async {
+    final range = await showModalBottomSheet<DateTimeRange>(
+      context: context,
+      // Taller than half the screen; it scrolls on small phones.
+      isScrollControlled: true,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => const _ExcelSheet(),
+    );
+    if (range == null) return;
+    await _run(() async {
+      final bytes = await ref.read(excelExportProvider)(range.start, range.end);
+      final dir = await getTemporaryDirectory();
+      String day(DateTime d) => d.toIso8601String().substring(0, 10);
+      final file = File(
+        '${dir.path}/paisapal-${day(range.start)}-to-${day(range.end)}.xlsx',
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile(
+              file.path,
+              mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ),
+          ],
+          text: 'PaisaPal payments',
+        ),
       );
     });
   }
@@ -300,6 +337,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 18),
+            // Design 36.
+            Text('Privacy', style: baloo(20, 700)),
+            const SizedBox(height: 8),
+            const _AppLockCard(),
+            const SizedBox(height: 18),
+            Text('Excel', style: baloo(20, 700)),
+            const SizedBox(height: 8),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Your payments as an Excel file, to keep or open on a '
+                    'computer.',
+                    style: mukta(16, FontWeight.w400),
+                  ),
+                  const SizedBox(height: 10),
+                  QuietButton(
+                    label: 'Export to Excel',
+                    onPressed: _busy ? null : _exportExcel,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
             Text('Categories', style: baloo(20, 700)),
             const SizedBox(height: 8),
             AppCard(
@@ -358,6 +420,194 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Text(
               'Bank messages are read on this phone and never uploaded. Only '
               'bills you split are shared.',
+              style: mukta(14, FontWeight.w400, color: AppColors.mutedText),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Design 36: the App lock switch. Turning it on asks the phone first.
+class _AppLockCard extends ConsumerWidget {
+  const _AppLockCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lock = ref.watch(appLockProvider);
+    return AppCard(
+      // Its own surface, so the tap ripple shows on the white card.
+      child: Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: lock.enabled,
+          activeTrackColor: AppColors.ink,
+          title: Text('App lock', style: mukta(17, FontWeight.w700)),
+          subtitle: Text(
+            'Fingerprint, face or phone PIN when you open PaisaPal, and after '
+            '1 minute away.',
+            style: mukta(14, FontWeight.w400, color: AppColors.mutedText),
+          ),
+          onChanged: (on) async {
+            final result = await ref
+                .read(appLockProvider.notifier)
+                .setEnabled(on);
+            if (!context.mounted) return;
+            final message = switch (result) {
+              LockChange.done => null,
+              LockChange.noScreenLock =>
+                'Set a screen lock on your phone first (Settings › Security).',
+              LockChange.cancelled => 'App lock stays off.',
+            };
+            if (message != null) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(message)));
+            }
+          },
+        ),
+      ),
+    );
+  }
+}
+
+enum _Range { thisMonth, lastMonth, thisYear, pick }
+
+class _ExcelSheet extends StatefulWidget {
+  const _ExcelSheet();
+
+  @override
+  State<_ExcelSheet> createState() => _ExcelSheetState();
+}
+
+class _ExcelSheetState extends State<_ExcelSheet> {
+  _Range _range = _Range.thisMonth;
+  DateTimeRange? _picked;
+
+  static String _month(DateTime d) =>
+      '${monthNameOfKey('${d.year}-${d.month.toString().padLeft(2, '0')}')} '
+      '${d.year}';
+
+  DateTimeRange? _chosen(DateTime now) => switch (_range) {
+    _Range.thisMonth => DateTimeRange(
+      start: DateTime(now.year, now.month),
+      end: now,
+    ),
+    _Range.lastMonth => DateTimeRange(
+      start: DateTime(now.year, now.month - 1),
+      end: DateTime(now.year, now.month, 0),
+    ),
+    _Range.thisYear => DateTimeRange(start: DateTime(now.year), end: now),
+    _Range.pick => _picked,
+  };
+
+  Future<void> _pick() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 5),
+      lastDate: now,
+      initialDateRange: _picked,
+    );
+    if (picked != null) {
+      setState(() {
+        _range = _Range.pick;
+        _picked = picked;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final chosen = _chosen(now);
+    Widget chip(_Range r, String label, {VoidCallback? onTap}) => ChoiceChip(
+      label: Text(label),
+      selected: _range == r,
+      onSelected: (_) => onTap != null ? onTap() : setState(() => _range = r),
+      labelStyle: mukta(15, FontWeight.w600),
+      selectedColor: AppColors.marigold,
+      backgroundColor: AppColors.soft,
+      side: BorderSide.none,
+      showCheckmark: false,
+    );
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Export to Excel', style: baloo(22, 700)),
+            const SizedBox(height: 10),
+            Text('Which payments?', style: mukta(16, FontWeight.w600)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                chip(_Range.thisMonth, _month(now)),
+                chip(
+                  _Range.lastMonth,
+                  _month(DateTime(now.year, now.month - 1)),
+                ),
+                chip(_Range.thisYear, 'This year'),
+                chip(
+                  _Range.pick,
+                  _picked == null
+                      ? 'Pick dates'
+                      : '${shortDate(_picked!.start)} – ${shortDate(_picked!.end)}',
+                  onTap: _pick,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: AppColors.ground,
+                borderRadius: BorderRadius.all(Radius.circular(14)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text.rich(
+                  TextSpan(
+                    style: mukta(15, FontWeight.w400),
+                    children: [
+                      TextSpan(
+                        text: 'In the file: ',
+                        style: mukta(15, FontWeight.w700),
+                      ),
+                      const TextSpan(
+                        text:
+                            'date, what, category, amount, your share, '
+                            'account (last 4 digits), type and note. A second '
+                            'sheet adds up each category.\n',
+                      ),
+                      TextSpan(
+                        text: 'Bank messages are never put in it.',
+                        style: mukta(
+                          15,
+                          FontWeight.w400,
+                          color: AppColors.mutedText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            InkButton(
+              label: 'Make file and share',
+              onPressed: chosen == null
+                  ? null
+                  : () => Navigator.pop(context, chosen),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'It leaves your phone only where you send it.',
+              textAlign: TextAlign.center,
               style: mukta(14, FontWeight.w400, color: AppColors.mutedText),
             ),
           ],

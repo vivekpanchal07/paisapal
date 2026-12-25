@@ -32,6 +32,27 @@ class BudgetsScreen extends ConsumerWidget {
                   style: baloo(28, 700).copyWith(height: 1.1),
                 ),
               ),
+              // Design 32.
+              TextButton.icon(
+                onPressed: () => context.go('/budgets/reports'),
+                icon: const Icon(
+                  Icons.bar_chart_rounded,
+                  size: 20,
+                  color: AppColors.indigo,
+                ),
+                label: const Text('Reports'),
+                style: TextButton.styleFrom(
+                  backgroundColor: AppColors.card,
+                  foregroundColor: AppColors.ink,
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(14)),
+                  ),
+                  textStyle: mukta(16, FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 4),
               TextButton(
                 onPressed: () => context.go('/budgets/edit'),
                 style: TextButton.styleFrom(

@@ -6,7 +6,9 @@ import 'package:paisapal/app/providers.dart';
 import 'package:paisapal/app/shared_providers.dart';
 import 'package:paisapal/data/database.dart';
 import 'package:paisapal/domain/shared_repositories.dart';
+import 'package:paisapal/app/app_lock_providers.dart';
 import 'package:paisapal/platform/app_info.dart';
+import 'package:paisapal/platform/app_lock.dart';
 import 'package:paisapal/platform/platform_bridge.dart';
 
 import 'shared_fakes.dart';
@@ -38,6 +40,8 @@ List<Override> testOverrides({
   FakeProfile? profile,
   FakeBackup? backup,
   FakeLaunchers? launchers,
+  FakeLockBridge? lockBridge,
+  FakeLockStore? lockStore,
   bool sync = false,
 }) => [
   initialLocationProvider.overrideWithValue(start),
@@ -59,4 +63,34 @@ List<Override> testOverrides({
   backupRepositoryProvider.overrideWithValue(backup ?? FakeBackup()),
   launchersProvider.overrideWithValue(launchers ?? FakeLaunchers()),
   appVersionProvider.overrideWith((ref) async => 'Version 1.0.0 (build 1)'),
+  appLockBridgeProvider.overrideWithValue(lockBridge ?? FakeLockBridge()),
+  appLockStoreProvider.overrideWithValue(lockStore ?? FakeLockStore()),
 ];
+
+/// The phone's unlock, answered by the test.
+class FakeLockBridge implements AppLockBridge {
+  bool hasScreenLock = true;
+  bool answer = true;
+  var asked = 0;
+
+  @override
+  Future<bool> canLock() async => hasScreenLock;
+
+  @override
+  Future<bool> unlock() async {
+    asked++;
+    return answer;
+  }
+}
+
+class FakeLockStore implements AppLockStore {
+  FakeLockStore([this.on = false]);
+
+  bool on;
+
+  @override
+  Future<bool> isOn() async => on;
+
+  @override
+  Future<void> setOn(bool value) async => on = value;
+}

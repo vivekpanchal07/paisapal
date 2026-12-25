@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,9 +7,11 @@ import '../core/money.dart';
 import '../data/database.dart';
 import '../data/drift_budgets.dart';
 import '../data/drift_repositories.dart';
+import '../data/export/excel_export.dart';
 import '../domain/budgets.dart';
 import '../platform/budget_alerts.dart';
 import '../domain/models.dart';
+import '../domain/reports.dart';
 import '../domain/repositories.dart';
 import '../platform/incoming_sms.dart';
 import '../platform/notifications.dart';
@@ -94,6 +98,40 @@ final transactionRepositoryProvider = Provider<TransactionRepository>(
 final categoriesProvider = StreamProvider<List<Category>>(
   (ref) => ref.watch(categoryRepositoryProvider).watchActive(),
 );
+
+/// Makes the Excel file of design 36 for a date range (local days).
+final excelExportProvider =
+    Provider<Future<Uint8List> Function(DateTime from, DateTime to)>(
+      (ref) =>
+          (from, to) => exportExcel(
+            ref.read(reportRepositoryProvider),
+            from: from,
+            to: to,
+          ),
+    );
+
+/// Reports (designs 33 and 34).
+final reportRepositoryProvider = Provider<ReportRepository>(
+  (ref) => DriftReportRepository(ref.watch(databaseProvider)),
+);
+
+final monthReportProvider = StreamProvider.family<MonthReport, String>(
+  (ref, month) => ref.watch(reportRepositoryProvider).watchMonth(month),
+);
+
+final trendProvider = StreamProvider.family<List<MonthTotal>, String>(
+  (ref, lastMonth) => ref.watch(reportRepositoryProvider).watchTrend(lastMonth),
+);
+
+final reportPaymentsProvider =
+    StreamProvider.family<
+      List<MoneyTransaction>,
+      ({String month, String? categoryId})
+    >(
+      (ref, key) => ref
+          .watch(reportRepositoryProvider)
+          .watchPayments(key.month, key.categoryId),
+    );
 
 final spentThisMonthProvider = StreamProvider<Money>(
   (ref) => ref

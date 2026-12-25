@@ -4,9 +4,11 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
 import '../core/money.dart';
+import '../domain/budget_math.dart';
 import '../domain/categories.dart';
 import '../domain/merchant_key.dart';
 import '../domain/models.dart';
+import '../domain/reports.dart';
 import '../domain/repositories.dart';
 import '../domain/shared.dart';
 import '../sms/sms_parser.dart';
@@ -1029,3 +1031,148 @@ MoneyTransaction _transaction(TransactionRow r, CategoryRow? c) =>
       sharedGroupId: r.sharedGroupId,
       sharedExpenseId: r.sharedExpenseId,
     );
+
+/// Reports read straight from the transactions table (designs 33 and 34).
+/// Spending is sorted expenses, my share only, as for budgets.
+class DriftReportRepository implements ReportRepository {
+  DriftReportRepository(this._db);
+
+  final AppDatabase _db;
+
+  static (DateTime, DateTime) _range(String first, String last) {
+    final y1 = int.parse(first.substring(0, 4));
+    final m1 = int.parse(first.substring(5, 7));
+    final y2 = int.parse(last.substring(0, 4));
+    final m2 = int.parse(last.substring(5, 7));
+    return (DateTime(y1, m1).toUtc(), DateTime(y2, m2 + 1).toUtc());
+  }
+
+  /// (category, when, my share) of spending between two months, kept live.
+  Stream<List<({String? categoryId, DateTime at, int paise})>> _spending(
+    String first,
+    String last,
+  ) {
+    final (start, end) = _range(first, last);
+    final t = _db.transactions;
+    final query = _db.selectOnly(t)
+      ..addColumns([t.categoryId, t.occurredAt, t.mySharePaise])
+      ..where(t.status.equalsValue(TransactionStatus.sorted))
+      ..where(t.type.equalsValue(TransactionType.expense))
+      ..where(t.occurredAt.isBiggerOrEqualValue(start))
+      ..where(t.occurredAt.isSmallerThanValue(end));
+    return query.watch().map(
+      (rows) => [
+        for (final r in rows)
+          (
+            categoryId: r.read(t.categoryId),
+            at: r.read(t.occurredAt)!.toUtc(),
+            paise: r.read(t.mySharePaise) ?? 0,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Stream<MonthReport> watchMonth(String month) {
+    final before = previousMonthKey(month);
+    return _spending(before, month).asyncMap((rows) async {
+      final names = {
+        for (final c in await _db.select(_db.categories).get()) c.id: c.name,
+      };
+      final byCategory = <String?, int>{};
+      var previous = 0;
+      for (final r in rows) {
+        if (monthKey(r.at) == month) {
+          byCategory.update(
+            r.categoryId,
+            (v) => v + r.paise,
+            ifAbsent: () => r.paise,
+          );
+        } else {
+          previous += r.paise;
+        }
+      }
+      return MonthReport(
+        month: month,
+        total: reportTotal(byCategory),
+        lines: reportLines(byCategory, names),
+        previousTotal: Money(previous < 0 ? 0 : previous),
+      );
+    });
+  }
+
+  @override
+  Stream<List<MonthTotal>> watchTrend(String lastMonth, {int count = 6}) {
+    final months = monthsEndingWith(lastMonth, count);
+    return _spending(months.first, lastMonth).map(
+      (rows) => monthTotals(months, [
+        for (final r in rows) (at: r.at, paise: r.paise),
+      ]),
+    );
+  }
+
+  @override
+  Future<List<MoneyTransaction>> allBetween(DateTime from, DateTime to) async {
+    final start = DateTime(from.year, from.month, from.day).toUtc();
+    final end = DateTime(to.year, to.month, to.day + 1).toUtc();
+    final t = _db.transactions;
+    final rows =
+        await (_db.select(t).join([
+                leftOuterJoin(
+                  _db.categories,
+                  _db.categories.id.equalsExp(t.categoryId),
+                ),
+              ])
+              ..where(t.occurredAt.isBiggerOrEqualValue(start))
+              ..where(t.occurredAt.isSmallerThanValue(end))
+              ..orderBy([OrderingTerm.asc(t.occurredAt)]))
+            .get();
+    return [
+      for (final r in rows)
+        _transaction(
+          r.readTable(_db.transactions),
+          r.readTableOrNull(_db.categories),
+        ),
+    ];
+  }
+
+  @override
+  Future<Map<String, String>> accountNames() async => {
+    for (final a in await _db.select(_db.accounts).get()) a.id: a.name,
+  };
+
+  @override
+  Stream<List<MoneyTransaction>> watchPayments(
+    String month,
+    String? categoryId,
+  ) {
+    final (start, end) = _range(month, month);
+    final t = _db.transactions;
+    final query =
+        _db.select(t).join([
+            leftOuterJoin(
+              _db.categories,
+              _db.categories.id.equalsExp(t.categoryId),
+            ),
+          ])
+          ..where(t.status.equalsValue(TransactionStatus.sorted))
+          ..where(t.type.equalsValue(TransactionType.expense))
+          ..where(
+            categoryId == null
+                ? t.categoryId.isNull()
+                : t.categoryId.equals(categoryId),
+          )
+          ..where(t.occurredAt.isBiggerOrEqualValue(start))
+          ..where(t.occurredAt.isSmallerThanValue(end))
+          ..orderBy([OrderingTerm.desc(t.occurredAt)]);
+    return query.watch().map(
+      (rows) => [
+        for (final r in rows)
+          _transaction(
+            r.readTable(_db.transactions),
+            r.readTableOrNull(_db.categories),
+          ),
+      ],
+    );
+  }
+}

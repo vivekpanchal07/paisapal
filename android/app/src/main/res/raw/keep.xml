@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release builds drop resources nothing seems to use. The notification
+     icon is looked up by name (ic_stat_paisapal in notifications.dart), so
+     keep the drawables. See flutter_local_notifications' release notes. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/*" />

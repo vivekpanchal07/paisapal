@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "673393528896-5r5sl036nm8d26o3da8l4741phe2oqpi.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.paisapal.paisapal",
+            "certificate_hash": "a40df895e8c2800527d0aad35729f046fb39706c"
+          }
+        },
+        {
           "client_id": "673393528896-b4qa5l5q8ce27j9s16nk6a8kibcgs2bm.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
