@@ -10,11 +10,15 @@ class CategoryGrid extends StatelessWidget {
     required this.names,
     required this.selected,
     required this.onSelected,
+    this.onNew,
   });
 
   final List<String> names;
   final String? selected;
   final ValueChanged<String> onSelected;
+
+  /// Shows a dashed "+ New" tile at the end (design 31).
+  final VoidCallback? onNew;
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +39,55 @@ class CategoryGrid extends StatelessWidget {
                   onTap: () => onSelected(name),
                 ),
               ),
+            if (onNew case final add?)
+              SizedBox(
+                width: width,
+                child: _NewButton(onTap: add),
+              ),
           ],
         );
       },
+    );
+  }
+}
+
+class _NewButton extends StatelessWidget {
+  const _NewButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(16));
+    return Semantics(
+      button: true,
+      label: 'New category',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: Color(0xFF8F89D9), width: 2),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: const SizedBox(
+            height: 64,
+            child: Center(
+              child: Text(
+                '+ New',
+                style: TextStyle(
+                  fontFamily: 'Mukta',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

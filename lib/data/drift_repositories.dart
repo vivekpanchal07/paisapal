@@ -29,6 +29,70 @@ class DriftCategoryRepository implements CategoryRepository {
   @override
   Future<List<Category>> active() async =>
       (await _activeQuery().get()).map(_category).toList();
+
+  @override
+  Stream<List<Category>> watchAll() =>
+      (_db.select(_db.categories)..orderBy([
+            (c) => OrderingTerm.asc(c.archived),
+            (c) => OrderingTerm.asc(c.sortOrder),
+          ]))
+          .watch()
+          .map((rows) => rows.map(_category).toList());
+
+  Future<bool> _nameTaken(String name, {String? except}) async {
+    final rows = await _db.select(_db.categories).get();
+    final wanted = name.trim().toLowerCase();
+    return rows.any(
+      (r) => r.id != except && r.name.trim().toLowerCase() == wanted,
+    );
+  }
+
+  @override
+  Future<Category?> add(String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty || await _nameTaken(clean)) return null;
+    final rows = await _db.select(_db.categories).get();
+    final order = rows.fold(-1, (m, r) => r.sortOrder > m ? r.sortOrder : m);
+    final id = newId();
+    await _db
+        .into(_db.categories)
+        .insert(
+          CategoriesCompanion.insert(
+            id: id,
+            name: clean,
+            icon: 'other',
+            sortOrder: order + 1,
+          ),
+        );
+    return Category(id: id, name: clean, icon: 'other', sortOrder: order + 1);
+  }
+
+  @override
+  Future<bool> rename(String id, String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty || await _nameTaken(clean, except: id)) return false;
+    await (_db.update(_db.categories)..where((c) => c.id.equals(id))).write(
+      CategoriesCompanion(name: Value(clean)),
+    );
+    return true;
+  }
+
+  @override
+  Future<void> setArchived(String id, bool archived) =>
+      (_db.update(_db.categories)..where((c) => c.id.equals(id))).write(
+        CategoriesCompanion(archived: Value(archived)),
+      );
+
+  @override
+  Future<int> paymentCount(String id) async {
+    final count = _db.transactions.id.count();
+    final row =
+        await (_db.selectOnly(_db.transactions)
+              ..addColumns([count])
+              ..where(_db.transactions.categoryId.equals(id)))
+            .getSingle();
+    return row.read(count) ?? 0;
+  }
 }
 
 class DriftAccountRepository implements AccountRepository {
@@ -367,6 +431,47 @@ class DriftTransactionRepository implements TransactionRepository {
       ),
     );
   }
+
+  @override
+  Future<void> editCashExpense(
+    String id, {
+    required Money amount,
+    required String whatFor,
+    required DateTime occurredAt,
+    required String categoryId,
+  }) async {
+    await (_db.update(_db.transactions)
+          ..where((t) => t.id.equals(id))
+          ..where((t) => t.source.equalsValue(TransactionSource.manual)))
+        .write(
+          TransactionsCompanion(
+            amountPaise: Value(amount.paise),
+            mySharePaise: Value(amount.paise),
+            merchant: Value(whatFor.trim()),
+            occurredAt: Value(occurredAt.toUtc()),
+            categoryId: Value(categoryId),
+            updatedAt: Value(_now().toUtc()),
+          ),
+        );
+  }
+
+  @override
+  Future<void> deleteCashExpense(String id) async {
+    await (_db.delete(_db.transactions)
+          ..where((t) => t.id.equals(id))
+          ..where((t) => t.source.equalsValue(TransactionSource.manual)))
+        .go();
+  }
+
+  @override
+  Future<MoneyTransaction?> bySharedExpenseId(String expenseId) async {
+    final row = await _bySharedId(expenseId);
+    return row == null ? null : byId(row.id);
+  }
+
+  @override
+  Future<void> setNote(String id, String note) =>
+      _write(id, TransactionsCompanion(note: Value(note.trim())));
 
   @override
   Future<void> markIncomeSorted(String transactionId) async {

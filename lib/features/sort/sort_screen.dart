@@ -4,290 +4,234 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/colors.dart';
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/dates.dart';
-import '../../core/money.dart';
 import '../../core/widgets/buttons.dart';
-import '../../domain/categories.dart';
 import '../../domain/models.dart';
-import '../../domain/repositories.dart';
 import '../../sms/sms_parser.dart';
 
-/// SMS test area, now on the database. The real Sort screen comes in step 3.
-class SortScreen extends ConsumerStatefulWidget {
+/// Design 24: the Sort tab. Payments waiting for a category first, then the
+/// ones sorted lately. "Test a message" sits behind the top-right button.
+class SortScreen extends ConsumerWidget {
   const SortScreen({super.key});
 
   @override
-  ConsumerState<SortScreen> createState() => _SortScreenState();
-}
-
-class _SortScreenState extends ConsumerState<SortScreen> {
-  final _message = TextEditingController();
-  ParsedSms? _preview;
-
-  @override
-  void dispose() {
-    _message.dispose();
-    super.dispose();
-  }
-
-  void _read() => setState(() => _preview = parseSms(_message.text));
-
-  Future<void> _notify() async {
-    final result = await ref.read(testMessageProvider)(_message.text);
-    if (!mounted) return;
-    setState(() => _preview = parseSms(_message.text));
-    final note = switch (result) {
-      SmsPending() => null,
-      SmsDuplicate() =>
-        'Already saved: an earlier message has the same reference number, '
-            'so this is the same payment. No second notification.',
-      SmsNotTransaction() => 'Not a payment, so no notification.',
-    };
-    if (note != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final inbox = ref.watch(smsInboxProvider);
-    final debuggable = ref.watch(phoneInfoProvider).value?.debuggable ?? false;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pending = ref.watch(pendingProvider);
+    final inbox = ref.watch(smsInboxProvider).value ?? const [];
+    final now = ref.watch(clockProvider)();
+    final waiting = pending.value ?? const <MoneyTransaction>[];
+    final sorted = [
+      for (final item in inbox)
+        if (item.transaction case final tx?
+            when tx.status != TransactionStatus.pending)
+          item,
+    ].take(10).toList();
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
-          Text('Sort', style: text.headlineLarge),
-          Text(
-            'SMS test. The real Sort screen comes in step 3.',
-            style: text.bodyLarge?.copyWith(color: AppColors.mutedText),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Sort', style: baloo(32, 800).copyWith(height: 1)),
+              ),
+              TextButton.icon(
+                onPressed: () => context.go('/sort/test'),
+                icon: const Icon(
+                  Icons.chat_bubble_outline,
+                  size: 18,
+                  color: AppColors.indigo,
+                ),
+                label: const Text('Test a message'),
+                style: TextButton.styleFrom(
+                  backgroundColor: AppColors.card,
+                  foregroundColor: AppColors.ink,
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(14)),
+                  ),
+                  textStyle: mukta(16, FontWeight.w600),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Test a message', style: text.titleMedium),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _message,
-                  minLines: 3,
-                  maxLines: 8,
-                  decoration: const InputDecoration(
-                    hintText: 'Paste a bank SMS here',
-                    filled: true,
-                    fillColor: AppColors.ground,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(16)),
-                      borderSide: BorderSide.none,
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(child: Text('To sort', style: baloo(20, 700))),
+              if (waiting.isNotEmpty)
+                Text(
+                  '${waiting.length} waiting',
+                  style: mukta(16, FontWeight.w600, color: AppColors.mutedText),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (pending is AsyncLoading && waiting.isEmpty)
+            const Center(child: CircularProgressIndicator())
+          else if (waiting.isEmpty)
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('All sorted', style: mukta(17, FontWeight.w700)),
+                  Text(
+                    'Nothing waiting. Bank messages show up here when they '
+                    'arrive, even while the app is closed.',
+                    style: mukta(
+                      15,
+                      FontWeight.w400,
+                      color: AppColors.mutedText,
                     ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '"Read it" saves nothing. "Notify" saves it on this phone '
-                  'like a real SMS.',
-                  style: text.bodySmall,
-                ),
-                if (_preview case final preview?) ...[
-                  const SizedBox(height: 12),
-                  _ParsePreview(preview),
                 ],
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: QuietButton(label: 'Read it', onPressed: _read),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: PrimaryButton(label: 'Notify', onPressed: _notify),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (debuggable) ...[
-            const SizedBox(height: 12),
-            const _PhoneSendersSwitch(),
-          ],
-          const SizedBox(height: 24),
-          Text('Received', style: text.titleLarge),
-          const SizedBox(height: 4),
-          ...switch (inbox) {
-            AsyncData(value: final list) when list.isEmpty => [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  'Nothing yet. Bank messages show up here when they arrive, '
-                  'even while the app is closed.',
-                  style: text.bodyLarge?.copyWith(color: AppColors.mutedText),
-                ),
               ),
-            ],
-            AsyncData(value: final list) => [
-              for (final item in list) _InboxRow(item),
-            ],
-            AsyncError() => [
-              Text('Could not read the list.', style: text.bodyLarge),
-            ],
-            _ => [const Center(child: CircularProgressIndicator())],
-          },
-          const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => context.push('/setup'),
-              child: const Text('Permissions and phone settings'),
+            )
+          else ...[
+            AppCard(
+              child: Column(
+                children: [
+                  for (final (i, tx) in waiting.indexed)
+                    _WaitingRow(tx: tx, now: now, first: i == 0),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 10),
+            InkButton(
+              label: 'Start sorting',
+              onPressed: () => context.go('/sort/${waiting.first.id}'),
+            ),
+          ],
+          if (sorted.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text('Recently sorted', style: baloo(20, 700)),
+            const SizedBox(height: 4),
+            for (final item in sorted) _SortedRow(item: item, now: now),
+          ],
         ],
       ),
     );
   }
 }
 
-class _ParsePreview extends StatelessWidget {
-  const _ParsePreview(this.parsed);
+class _WaitingRow extends StatelessWidget {
+  const _WaitingRow({required this.tx, required this.now, required this.first});
 
-  final ParsedSms parsed;
+  final MoneyTransaction tx;
+  final DateTime now;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    if (!parsed.isTransaction) {
-      return Text(
-        'Ignored: ${ignoreLabel(parsed.ignoreReason!)}',
-        style: text.bodyLarge,
-      );
-    }
-    final suggested = parsed.kind == SmsKind.debit
-        ? guessCategory(parsed.merchant)
-        : null;
-    final date = parsed.date;
-    final lines = [
-      '${parsed.kind == SmsKind.debit ? 'Paid' : 'Received'} '
-          '${Money(parsed.amountPaise!).format()}',
-      'Merchant: ${parsed.merchant ?? 'not found'}',
-      if (parsed.channel != null) 'Via: ${channelLabel(parsed.channel!)}',
-      if (parsed.lastDigits != null) 'Account ending: ${parsed.lastDigits}',
-      if (parsed.referenceNo != null) 'Reference: ${parsed.referenceNo}',
-      if (date != null) 'Date: ${shortDate(date)}',
-      if (suggested != null) 'Suggested: $suggested',
-    ];
-    return Text(lines.join('\n'), style: text.bodyLarge);
+    final fromFriend = tx.source == TransactionSource.split;
+    final income = tx.type == TransactionType.income;
+    final name = tx.merchant.isNotEmpty
+        ? tx.merchant
+        : income
+        ? 'Money in'
+        : 'Payment';
+    final amount = fromFriend
+        ? tx.myShare.format()
+        : '${income ? '+' : ''}${tx.amount.format()}';
+    return InkWell(
+      onTap: () => context.go('/sort/${tx.id}'),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 68),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          border: first
+              ? null
+              : const Border(top: BorderSide(color: AppColors.line)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: mukta(17, FontWeight.w700)),
+                  Text(
+                    [
+                      '${dayLabel(tx.occurredAt, now)}, '
+                          '${clockTime(tx.occurredAt)}',
+                      if (fromFriend) 'your share',
+                    ].join(' · '),
+                    style: mukta(
+                      14,
+                      FontWeight.w400,
+                      color: AppColors.mutedText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(amount, style: baloo(20, 800)),
+            const Icon(Icons.chevron_right, color: AppColors.mutedText),
+          ],
+        ),
+      ),
+    );
   }
 }
 
-class _InboxRow extends StatelessWidget {
-  const _InboxRow(this.item);
+class _SortedRow extends StatelessWidget {
+  const _SortedRow({required this.item, required this.now});
 
   final SmsInboxItem item;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final time = '${shortDate(item.receivedAt)}, ${clockTime(item.receivedAt)}';
-    final tx = item.transaction;
-
-    final String title;
-    final String status;
-    if (tx == null) {
-      title = item.parseStatus == SmsParseStatus.failed
-          ? 'Could not read'
-          : 'Ignored: not a payment';
-      status = '';
-    } else {
-      final amount = tx.amount.format();
-      final who = tx.merchant;
-      title = tx.type == TransactionType.expense
-          ? (who.isEmpty ? '$amount paid' : '$amount at $who')
-          : (who.isEmpty ? '$amount received' : '$amount from $who');
-      status = switch (tx) {
-        MoneyTransaction(status: TransactionStatus.pending) => 'Waiting',
-        MoneyTransaction(status: TransactionStatus.ignored) => 'Set aside',
-        MoneyTransaction(type: TransactionType.transfer) => tx.note,
-        MoneyTransaction(isRefund: true) => 'Refund',
-        _ => tx.categoryName ?? 'Money in',
-      };
-    }
-
-    final row = Container(
-      constraints: const BoxConstraints(minHeight: 48),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.line)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: text.titleSmall),
-                Text(time, style: text.bodySmall),
-              ],
-            ),
-          ),
-          if (status.isNotEmpty)
-            Text(
-              status,
-              style: text.labelLarge?.copyWith(
-                color: status == 'Waiting'
-                    ? AppColors.mutedText
-                    : AppColors.indigo,
+    final tx = item.transaction!;
+    final who = tx.merchant;
+    final title = tx.type == TransactionType.expense
+        ? (who.isEmpty ? 'Payment' : who)
+        : (who.isEmpty ? 'Money in' : who);
+    final status = switch (tx) {
+      MoneyTransaction(status: TransactionStatus.ignored) => 'Set aside',
+      MoneyTransaction(type: TransactionType.transfer) => tx.note,
+      MoneyTransaction(isRefund: true) => 'Refund',
+      _ => tx.categoryName ?? 'Money in',
+    };
+    return InkWell(
+      onTap: () => context.push('/payment/${tx.id}'),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.line)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: mukta(16, FontWeight.w600)),
+                  Text(
+                    '$status · ${dayLabel(item.receivedAt, now)}',
+                    style: mukta(
+                      14,
+                      FontWeight.w400,
+                      color: AppColors.mutedText,
+                    ),
+                  ),
+                ],
               ),
             ),
-        ],
-      ),
-    );
-
-    // Waiting payments open "Which category?".
-    if (tx == null || tx.status != TransactionStatus.pending) return row;
-    return InkWell(onTap: () => context.go('/sort/${tx.id}'), child: row);
-  }
-}
-
-class _PhoneSendersSwitch extends ConsumerStatefulWidget {
-  const _PhoneSendersSwitch();
-
-  @override
-  ConsumerState<_PhoneSendersSwitch> createState() =>
-      _PhoneSendersSwitchState();
-}
-
-class _PhoneSendersSwitchState extends ConsumerState<_PhoneSendersSwitch> {
-  bool? _on;
-
-  @override
-  void initState() {
-    super.initState();
-    ref
-        .read(platformBridgeProvider)
-        .acceptPhoneSenders()
-        .then((v) => mounted ? setState(() => _on = v) : null);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      child: SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Read SMS from phone numbers'),
-        subtitle: const Text(
-          'Debug builds only. Lets a friend text you a made-up bank message.',
+            const SizedBox(width: 12),
+            Text(
+              '${tx.type == TransactionType.income ? '+' : ''}'
+              '${tx.amount.format()}',
+              style: mukta(16, FontWeight.w700),
+            ),
+          ],
         ),
-        value: _on ?? false,
-        onChanged: _on == null
-            ? null
-            : (value) async {
-                await ref
-                    .read(platformBridgeProvider)
-                    .setAcceptPhoneSenders(value);
-                setState(() => _on = value);
-              },
       ),
     );
   }

@@ -18,18 +18,22 @@ import '../../domain/shared.dart';
 ///
 /// From the Sort screen ([transactionId] and [categoryName]): one of my own
 /// payments, paid by me, its amount fixed. From a group page ([groupId]):
-/// a new expense with a title, an amount and any payer.
+/// a new expense with a title, an amount and any payer. With [expenseId] as
+/// well: that bill, to change or delete. Everyone in the group sees the
+/// change.
 class SplitBillScreen extends ConsumerStatefulWidget {
   const SplitBillScreen({
     super.key,
     this.transactionId,
     this.categoryName,
     this.groupId,
+    this.expenseId,
   });
 
   final String? transactionId;
   final String? categoryName;
   final String? groupId;
+  final String? expenseId;
 
   @override
   ConsumerState<SplitBillScreen> createState() => _SplitBillScreenState();
@@ -45,7 +49,13 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
   final _out = <String>{};
   bool _saving = false;
 
+  /// Editing: the bill as it was, once loaded, and whether its amount came
+  /// from my bank SMS (then it stays fixed).
+  SharedExpense? _editing;
+  bool _amountFixed = false;
+
   bool get _fromPayment => widget.transactionId != null;
+  bool get _isEdit => widget.expenseId != null;
 
   @override
   void initState() {
@@ -53,6 +63,124 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
     _groupId = widget.groupId;
     _title.addListener(_changed);
     _amount.addListener(_changed);
+    if (widget.expenseId case final id?) {
+      ref
+          .read(transactionRepositoryProvider)
+          .bySharedExpenseId(id)
+          .then(
+            (tx) => mounted && tx?.source == TransactionSource.sms
+                ? setState(() => _amountFixed = true)
+                : null,
+          );
+    }
+  }
+
+  /// Fills the form from the bill once, the first time it is there.
+  void _fill(SharedExpense e, List<Person> everyone) {
+    if (_editing != null) return;
+    _editing = e;
+    _title.text = e.title;
+    final rupees = e.amount.paise ~/ 100;
+    final paise = e.amount.paise % 100;
+    _amount.text = paise == 0
+        ? '$rupees'
+        : '$rupees.${paise.toString().padLeft(2, '0')}';
+    _paidBy = e.paidBy;
+    // Percent and shares can't be worked back from the amounts, so those
+    // bills open in Amount.
+    _mode = e.splitMode == SplitMode.equal ? SplitMode.equal : SplitMode.amount;
+    for (final p in everyone) {
+      final share = e.shares[p.id];
+      if (share == null || share.isZero) {
+        _out.add(p.id);
+      } else if (_mode == SplitMode.amount) {
+        _input(p.id).text = (share.paise / 100).toStringAsFixed(
+          share.paise % 100 == 0 ? 0 : 2,
+        );
+      }
+    }
+  }
+
+  Future<void> _saveEdit({
+    required SharedGroup group,
+    required Money total,
+    required String title,
+    required Map<String, Money> shares,
+    required String myId,
+  }) async {
+    final e = _editing!;
+    if (_saving) return;
+    setState(() => _saving = true);
+    await ref
+        .read(sharedRepositoryProvider)
+        .updateExpense(
+          SharedExpense(
+            id: e.id,
+            groupId: e.groupId,
+            title: title,
+            amount: total,
+            date: e.date,
+            paidBy: _paidBy ?? e.paidBy,
+            shares: shares,
+            splitMode: _mode,
+            createdBy: e.createdBy,
+          ),
+        );
+    if (mounted) context.go(groupHome(group, myId));
+  }
+
+  Future<void> _delete(SharedGroup group, String myId) async {
+    final e = _editing!;
+    final yes = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Delete ${e.title.isEmpty ? 'this bill' : e.title}?',
+                style: baloo(22, 700),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'It goes for everyone in ${group.titleFor(myId)}, and who '
+                'owes whom changes.',
+                style: mukta(16, FontWeight.w400, color: AppColors.mutedText),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.rust,
+                  foregroundColor: AppColors.card,
+                  minimumSize: const Size(48, 56),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(16)),
+                  ),
+                  textStyle: mukta(17, FontWeight.w700),
+                ),
+                child: const Text('Delete'),
+              ),
+              const SizedBox(height: 10),
+              QuietButton(
+                label: 'Keep it',
+                onPressed: () => Navigator.pop(context, false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (yes != true) return;
+    await ref.read(sharedRepositoryProvider).deleteExpense(group.id, e.id);
+    if (mounted) context.go(groupHome(group, myId));
   }
 
   void _changed() => setState(() {});
@@ -187,19 +315,35 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
     }
 
     // Friends (one-to-one splits) first, then groups, as in design 20.
+    // Archived ones are left out, unless this page was opened from one.
+    final overview = ref.watch(friendsOverviewProvider).value;
+    bool offered(SharedGroup g) =>
+        g.id == widget.groupId || !(overview?.isArchived(g.id) ?? false);
     final direct = [
       for (final g in groups)
-        if (g.isDirect) g,
+        if (g.isDirect && offered(g)) g,
     ]..sort((a, b) => a.titleFor(user.uid).compareTo(b.titleFor(user.uid)));
     final plain = [
       for (final g in groups)
-        if (!g.isDirect) g,
+        if (!g.isDirect && offered(g)) g,
     ];
     final choices = [...direct, ...plain];
     _groupId ??= choices.isNotEmpty ? choices.first.id : null;
     final group = groups.where((g) => g.id == _groupId).firstOrNull;
+    if (_isEdit && _editing == null && group != null) {
+      final bills = ref.watch(groupExpensesProvider(group.id)).value;
+      final e = bills?.where((x) => x.id == widget.expenseId).firstOrNull;
+      if (e != null) {
+        // After this frame: filling the fields sets state.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _fill(e, group.people));
+        });
+      }
+    }
     final total = _fromPayment
         ? (tx?.amount ?? Money.zero)
+        : _amountFixed && _editing != null
+        ? _editing!.amount
         : (Money.tryParse(_amount.text) ?? Money.zero);
     final title = _fromPayment ? (tx?.merchant ?? '') : _title.text.trim();
     final myId = user.uid;
@@ -236,7 +380,10 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
-          BackHeader(title: 'Split the bill', onBack: _back),
+          BackHeader(
+            title: _isEdit ? 'Edit bill' : 'Split the bill',
+            onBack: _back,
+          ),
           const SizedBox(height: 8),
           if (_fromPayment) ...[
             FittedBox(
@@ -261,15 +408,23 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
               textCapitalization: TextCapitalization.sentences,
             ),
             const SizedBox(height: 12),
-            LabelledField(
-              label: 'Amount',
-              controller: _amount,
-              hint: '₹2,400',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+            if (_amountFixed) ...[
+              Text('Amount', style: mukta(16, FontWeight.w600)),
+              Text(total.format(), style: baloo(32, 800)),
+              Text(
+                'From your bank message, so it stays the same.',
+                style: mukta(14, FontWeight.w400, color: AppColors.mutedText),
               ),
-              inputFormatters: [amountInputFormatter],
-            ),
+            ] else
+              LabelledField(
+                label: 'Amount',
+                controller: _amount,
+                hint: '₹2,400',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [amountInputFormatter],
+              ),
           ],
           const SizedBox(height: 16),
           if (groups.isEmpty)
@@ -332,17 +487,19 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  // A bill from my bank SMS: I paid it.
                   for (final p in everyone)
-                    ChoiceChip(
-                      label: Text(p.id == myId ? 'You' : p.name),
-                      selected: p.id == paidBy,
-                      onSelected: (_) => setState(() => _paidBy = p.id),
-                      labelStyle: mukta(16, FontWeight.w600),
-                      selectedColor: AppColors.marigold,
-                      backgroundColor: AppColors.card,
-                      side: BorderSide.none,
-                      showCheckmark: false,
-                    ),
+                    if (!_amountFixed || p.id == paidBy)
+                      ChoiceChip(
+                        label: Text(p.id == myId ? 'You' : p.name),
+                        selected: p.id == paidBy,
+                        onSelected: (_) => setState(() => _paidBy = p.id),
+                        labelStyle: mukta(16, FontWeight.w600),
+                        selectedColor: AppColors.marigold,
+                        backgroundColor: AppColors.card,
+                        side: BorderSide.none,
+                        showCheckmark: false,
+                      ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -430,9 +587,13 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
             ),
             const SizedBox(height: 16),
             PrimaryButton(
-              label: _saving ? 'Saving…' : 'Save split',
-              onPressed: canSave
-                  ? () => _save(
+              label: _saving
+                  ? 'Saving…'
+                  : _isEdit
+                  ? 'Save changes'
+                  : 'Save split',
+              onPressed: canSave && (!_isEdit || _editing != null)
+                  ? () => (_isEdit ? _saveEdit : _save)(
                       group: group,
                       total: total,
                       title: title,
@@ -441,6 +602,16 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
                     )
                   : null,
             ),
+            if (_isEdit && _editing != null && group != null)
+              TextButton(
+                onPressed: _saving ? null : () => _delete(group, myId),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.rust,
+                  minimumSize: const Size(48, 48),
+                  textStyle: mukta(16, FontWeight.w600),
+                ),
+                child: const Text('Delete this bill'),
+              ),
           ],
         ],
       ),
@@ -608,8 +779,13 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// For the Sort screen: whether a payment can be split.
+/// For the Sort and payment screens: whether one of my payments can be split.
+/// A waiting one, or one I already sorted from my bank SMS.
 bool canSplit(MoneyTransaction tx) =>
     tx.type == TransactionType.expense &&
     !tx.isSharedWithFriends &&
-    tx.status == TransactionStatus.pending;
+    switch (tx.status) {
+      TransactionStatus.pending => true,
+      TransactionStatus.sorted => tx.source == TransactionSource.sms,
+      TransactionStatus.ignored => false,
+    };

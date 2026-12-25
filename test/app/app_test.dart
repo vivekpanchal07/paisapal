@@ -64,6 +64,29 @@ void main() {
     }
   });
 
+  testWidgets('back on another tab goes to Home', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(tab('Budgets'));
+    await tester.pumpAndSettle();
+    expect(find.text('Set budget'), findsOneWidget);
+
+    // The Android back button.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Spent this month'), findsOneWidget);
+  });
+
+  testWidgets('Settings shows About with the version', (tester) async {
+    await pumpApp(tester, start: '/settings');
+    await tester.scrollUntilVisible(
+      find.text('Version 1.0.0 (build 1)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('About'), findsOneWidget);
+    expect(find.text('PaisaPal'), findsOneWidget);
+  });
+
   testWidgets('tabs survive 1.3x text without overflow', (tester) async {
     await pumpApp(tester, textScale: 1.3);
     for (final label in ['Home', 'Sort', 'Budgets', 'Split']) {

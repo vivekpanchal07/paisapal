@@ -83,9 +83,14 @@ class GroupSummary {
     required this.myBalance,
     required this.expenseCount,
     required this.myId,
+    this.lastActivity,
   });
 
   final SharedGroup group;
+
+  /// The newest bill or settle-up, if any. A bill after archiving brings the
+  /// group back.
+  final DateTime? lastActivity;
 
   /// personId → balance (positive: gets back).
   final Map<String, Money> balances;
@@ -114,6 +119,13 @@ final groupSummaryProvider = Provider.family<AsyncValue<GroupSummary>, String>((
     ) =>
       AsyncData(() {
         final b = balances(g, e, s);
+        DateTime? last;
+        for (final d in [
+          for (final x in e) x.date,
+          for (final x in s) x.date,
+        ]) {
+          if (last == null || d.isAfter(last)) last = d;
+        }
         return GroupSummary(
           group: g,
           balances: b,
@@ -121,6 +133,7 @@ final groupSummaryProvider = Provider.family<AsyncValue<GroupSummary>, String>((
           myBalance: b[user.uid] ?? Money.zero,
           expenseCount: e.where((x) => !x.deleted).length,
           myId: user.uid,
+          lastActivity: last,
         );
       }()),
     (AsyncError(:final error, :final stackTrace), _, _) ||
@@ -192,10 +205,20 @@ class FriendBalance {
 
 /// Everything the Friends tab and the Home card need.
 class FriendsOverview {
-  const FriendsOverview({required this.groups, required this.friends});
+  const FriendsOverview({
+    required this.groups,
+    required this.friends,
+    this.archived = const [],
+  });
 
+  /// Groups and one-to-one splits on my lists.
   final List<GroupSummary> groups;
   final List<FriendBalance> friends;
+
+  /// Ones I archived, with nothing new since (design 27).
+  final List<GroupSummary> archived;
+
+  bool isArchived(String groupId) => archived.any((s) => s.group.id == groupId);
 
   Money get comingIn => Money(
     friends
@@ -210,18 +233,34 @@ class FriendsOverview {
   Money get overall => comingIn - toPay;
 }
 
+/// Archived: archived by me, with no bill or settle-up since.
+bool _stillArchived(GroupSummary s, Map<String, DateTime> archived) {
+  final at = archived[s.group.id];
+  if (at == null) return false;
+  final last = s.lastActivity;
+  return last == null || !last.isAfter(at);
+}
+
 final friendsOverviewProvider = Provider<AsyncValue<FriendsOverview>>((ref) {
   final groups = ref.watch(groupsProvider);
+  final archived = ref.watch(profileProvider).value?.archived ?? const {};
   return switch (groups) {
     AsyncData(value: final list) => () {
-      final summaries = <GroupSummary>[];
+      final shown = <GroupSummary>[];
+      final hidden = <GroupSummary>[];
       for (final g in list) {
         final s = ref.watch(groupSummaryProvider(g.id));
-        if (s case AsyncData(:final value)) summaries.add(value);
+        if (s case AsyncData(:final value)) {
+          (_stillArchived(value, archived) ? hidden : shown).add(value);
+        }
         if (s is AsyncLoading) return const AsyncLoading<FriendsOverview>();
       }
       return AsyncData(
-        FriendsOverview(groups: summaries, friends: _friends(summaries)),
+        FriendsOverview(
+          groups: shown,
+          friends: _friends(shown),
+          archived: hidden,
+        ),
       );
     }(),
     AsyncError(:final error, :final stackTrace) => AsyncError(

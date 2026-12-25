@@ -15,8 +15,10 @@ import '../../app/theme.dart';
 import '../../core/dates.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/form_parts.dart';
+import '../../platform/app_info.dart';
 
-/// Design 14: you, the Drive backup, the backup file, phone settings.
+/// Design 14: you, the Drive backup, the backup file, phone settings. Design
+/// 28 adds About.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -298,6 +300,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 18),
+            Text('Categories', style: baloo(20, 700)),
+            const SizedBox(height: 8),
+            AppCard(
+              child: InkWell(
+                onTap: () => context.push('/categories'),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Add, rename or archive categories',
+                          style: mukta(16, FontWeight.w400),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right,
+                        color: AppColors.mutedText,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
             Text('Phone', style: baloo(20, 700)),
             const SizedBox(height: 8),
             AppCard(
@@ -323,6 +350,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 18),
+            // Design 28.
+            Text('About', style: baloo(20, 700)),
+            const SizedBox(height: 8),
+            const _About(),
+            const SizedBox(height: 18),
             Text(
               'Bank messages are read on this phone and never uploaded. Only '
               'bills you split are shared.',
@@ -330,6 +362,91 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Design 28: the real logo, name, version and what happens to your data.
+class _About extends ConsumerWidget {
+  const _About();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final version = ref.watch(appVersionProvider).value ?? '';
+    Widget fact(String label, String text) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(
+              label,
+              style: mukta(15, FontWeight.w400, color: AppColors.mutedText),
+            ),
+          ),
+          Expanded(child: Text(text, style: mukta(15, FontWeight.w400))),
+        ],
+      ),
+    );
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(16)),
+                child: Image.asset(
+                  'assets/icon/icon.png',
+                  width: 56,
+                  height: 56,
+                  semanticLabel: 'PaisaPal logo',
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'PaisaPal',
+                      style: baloo(22, 800).copyWith(height: 1.1),
+                    ),
+                    Text(
+                      version,
+                      style: mukta(
+                        16,
+                        FontWeight.w400,
+                        color: AppColors.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Track spending from your bank SMS, keep to a budget, and split '
+            'bills with friends.',
+            style: mukta(16, FontWeight.w400),
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          fact(
+            'Your data',
+            'Bank messages and your payments stay on this phone. Only bills '
+                'you split are shared.',
+          ),
+          fact('Backups', 'Go to your own Google Drive, locked.'),
+          fact(
+            'Updates',
+            'Install the new APK over this one. Your data stays.',
+          ),
+        ],
       ),
     );
   }

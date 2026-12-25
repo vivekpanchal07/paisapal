@@ -10,6 +10,7 @@ import '../../core/money.dart';
 import '../../core/widgets/buttons.dart';
 import '../../domain/shared.dart';
 import '../../platform/launchers.dart';
+import 'archive.dart';
 
 /// Design 12: one group, who owes whom (simplified), and its expenses.
 class GroupScreen extends ConsumerWidget {
@@ -184,6 +185,13 @@ class GroupScreen extends ConsumerWidget {
                 label: 'Add expense',
                 onPressed: () => context.go('/split/group/$groupId/add'),
               ),
+              const SizedBox(height: 4),
+              ArchiveButton(
+                groupId: groupId,
+                name: g.name,
+                what: 'group',
+                even: b.isZero,
+              ),
             ],
           ),
         ),
@@ -353,12 +361,16 @@ class _ExpenseRow extends StatelessWidget {
     final payer = me.contains(expense.paidBy)
         ? 'You'
         : group.nameOf(expense.paidBy);
-    return _Line(
-      title: expense.title.isEmpty ? 'Expense' : expense.title,
-      subtitle:
-          '$payer paid ${expense.amount.format()} · your share '
-          '${mine.format()} · ${shortDate(expense.date)}',
-      amount: mine.format(),
+    // Tap to change or delete the bill.
+    return InkWell(
+      onTap: () => context.go('/split/group/${group.id}/edit/${expense.id}'),
+      child: _Line(
+        title: expense.title.isEmpty ? 'Expense' : expense.title,
+        subtitle:
+            '$payer paid ${expense.amount.format()} · your share '
+            '${mine.format()} · ${shortDate(expense.date)}',
+        amount: mine.format(),
+      ),
     );
   }
 }

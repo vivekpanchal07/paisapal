@@ -6,7 +6,7 @@
 - Detect bank, UPI and card messages. Ignore OTPs, promotions, balance alerts and payment requests.
 - Extract amount, debit or credit, merchant, last digits of the account, date and reference number.
 - Notify: "₹450 at Swiggy. Which category?" with up to three buttons: the suggested category, Split, More.
-- "More" opens the Sort screen. Unanswered messages wait there. Arrows move between them without sorting, and "Ignore" sets one aside after asking what it is (own transfer, card bill, or something else), so it never counts as spending (design 23).
+- "More" opens the Sort screen. Unanswered messages wait on the Sort tab, which lists them with "Start sorting" and the recently sorted ones below (design 24). "Test a message" is behind the button at the top right (design 25). Arrows move between them without sorting, and "Ignore" sets one aside after asking what it is (own transfer, card bill, or something else), so it never counts as spending (design 23).
 - "Always use Food for Swiggy" saves a merchant rule. A rule suggests a category; it does not skip the question in version 1.
 - Must work when the app is closed. On opening, also check for messages missed since the last run.
 - Drop duplicates: same reference number, or same amount, account and direction within a few minutes. When unsure, ask instead of dropping.
@@ -14,7 +14,8 @@
 ### Personal money
 - Accounts: bank, cash, credit card, wallet.
 - Expense, income and transfer. Quick manual entry for cash.
-- Default categories: Food, Groceries, Travel, Shopping, Bills, Fun. The user can add, rename and archive.
+- Default categories: Food, Groceries, Travel, Shopping, Bills, Fun. The user can add, rename and archive any of them, including the starting six (Settings › Categories, design 31), and add one from the "+ New" tile in any category grid. Renaming says how many payments it changes; archiving keeps old payments as they are.
+- Tap a payment in Recent or Recently sorted to change it. A payment from SMS (design 29): category, a note, Split it, or Ignore; its amount stays as the bank sent it. A cash expense (design 30): amount, what for, date and category, or delete it.
 - Search, and filter by date, category and account.
 
 ### Budgets
@@ -40,8 +41,14 @@
 - Sign in with Google to split. Anyone can sign up; people only see a group once they join it with its code (valid 7 days). Budgets and sorting work without signing in.
 - **Someone not on PaisaPal** can be added to a group by name, with an optional email. They pay and owe like anyone else, and everyone in the group sees their records. If they later sign in with that email and join, the app asks "Is this you?" and their records become theirs.
 - **One-to-one with a friend, no group needed** (designs 17–20). "Add friend" on the Split tab takes a name and an optional email. A friend on PaisaPal gets a friend code (7 days, one person) and joins as that friend directly. The friend page shows the total between you two across every group, where it comes from, and what you split just between you; recording a payment there settles the one-to-one part. "Split it" offers friends first, then groups.
+- **Edit a bill** by tapping it on a group or friend page: what for, amount, who paid and the split, or delete it. Everyone in the group sees the change. A bill split from my own bank SMS keeps its amount and payer.
+- **Archive** a group or a friend from its page once you are even (designs 26–27). It is hidden only for you, comes back by itself when someone adds a new bill, and can be unarchived from "Archived" at the bottom of the Split tab. Nothing is ever deleted.
 - A friend's expense with a share for you waits on the Sort screen until you give it a category.
 - A bank SMS for a settle-up is matched to it and never counted as spending.
+
+### Getting around
+- Android back steps back inside a tab first. At the start of Sort, Budgets or Split it goes to Home, and on Home it closes the app.
+- Settings has an About section with the logo, the version from the installed app, and what happens to your data (design 28).
 
 ### Backup
 - Encrypted backup of everything on the phone to the user's own Google Drive, once a day while the app is used, and on demand. Restore is offered when signing in on a phone with no data. The key is kept in the user's account, so Google sign-in is all a restore needs.

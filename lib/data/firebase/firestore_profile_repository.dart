@@ -23,11 +23,27 @@ class FirestoreProfileRepository implements ProfileRepository {
     if (ref == null) return null;
     final data = (await ref.get()).data();
     if (data == null) return null;
+    final archived = (data['archived'] as Map?) ?? const {};
     return Profile(
       name: data['name'] as String? ?? '',
       upiId: data['upiId'] as String?,
       backupKey: data['backupKey'] as String?,
+      archived: {
+        for (final MapEntry(:key, :value) in archived.entries)
+          if (value is Timestamp) '$key': value.toDate().toUtc(),
+      },
     );
+  }
+
+  @override
+  Future<void> setArchived(String groupId, DateTime? at) async {
+    final ref = _me;
+    if (ref == null) return;
+    await ref.set({
+      'archived': {
+        groupId: at == null ? FieldValue.delete() : Timestamp.fromDate(at),
+      },
+    }, SetOptions(merge: true));
   }
 
   @override

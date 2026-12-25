@@ -11,13 +11,17 @@ import '../../core/money.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/category_grid.dart';
 import '../../core/widgets/segmented_choice.dart';
+import '../../domain/models.dart';
+import '../categories/category_sheet.dart';
 
 enum _Day { today, yesterday, other }
 
-/// Quick entry for money paid in cash. Not in the designs yet; follows the
-/// layout agreed for step 2.
+/// Quick entry for money paid in cash, as agreed for step 2. With [existing]
+/// it edits that cash expense instead (design 30), with Delete.
 class CashExpenseScreen extends ConsumerStatefulWidget {
-  const CashExpenseScreen({super.key});
+  const CashExpenseScreen({super.key, this.existing});
+
+  final MoneyTransaction? existing;
 
   @override
   ConsumerState<CashExpenseScreen> createState() => _CashExpenseScreenState();
@@ -31,10 +35,96 @@ class _CashExpenseScreenState extends ConsumerState<CashExpenseScreen> {
   DateTime? _otherDate;
   bool _saving = false;
 
+  MoneyTransaction? get _existing => widget.existing;
+
   @override
   void initState() {
     super.initState();
+    if (_existing case final tx?) {
+      final rupees = tx.amount.paise ~/ 100;
+      final paise = tx.amount.paise % 100;
+      _amount.text = paise == 0
+          ? '$rupees'
+          : '$rupees.${paise.toString().padLeft(2, '0')}';
+      _whatFor.text = tx.merchant;
+      _categoryName = tx.categoryName;
+      final now = ref.read(clockProvider)();
+      final at = tx.occurredAt.toLocal();
+      final today = DateTime(now.year, now.month, now.day);
+      final day = DateTime(at.year, at.month, at.day);
+      if (day == today) {
+        _day = _Day.today;
+      } else if (day == today.subtract(const Duration(days: 1))) {
+        _day = _Day.yesterday;
+      } else {
+        _day = _Day.other;
+        _otherDate = day;
+      }
+    }
     _amount.addListener(() => setState(() {}));
+  }
+
+  /// Back where it was opened from, or Home when opened on its own.
+  void _leave() => context.canPop() ? context.pop() : context.go('/home');
+
+  Future<void> _newCategory() async {
+    final name = await showCategorySheet(context);
+    if (name != null && mounted) setState(() => _categoryName = name);
+  }
+
+  Future<void> _delete() async {
+    final tx = _existing!;
+    final yes = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Delete ${tx.amount.format()}'
+                '${tx.merchant.isEmpty ? '' : ' for ${tx.merchant}'}?',
+                style: baloo(22, 700),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'It comes off your ${tx.categoryName ?? ''} spending. This '
+                "can't be undone.",
+                style: mukta(16, FontWeight.w400, color: AppColors.mutedText),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.rust,
+                  foregroundColor: AppColors.card,
+                  minimumSize: const Size(48, 56),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(16)),
+                  ),
+                  textStyle: mukta(17, FontWeight.w700),
+                ),
+                child: const Text('Delete'),
+              ),
+              const SizedBox(height: 10),
+              QuietButton(
+                label: 'Keep it',
+                onPressed: () => Navigator.pop(context, false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (yes != true) return;
+    await ref.read(transactionRepositoryProvider).deleteCashExpense(tx.id);
+    if (mounted) _leave();
   }
 
   @override
@@ -84,15 +174,29 @@ class _CashExpenseScreenState extends ConsumerState<CashExpenseScreen> {
     if (amount == null || category.isEmpty || _saving) return;
 
     setState(() => _saving = true);
-    await ref
-        .read(transactionRepositoryProvider)
-        .addCashExpense(
-          amount: amount,
-          categoryId: category.first.id,
-          whatFor: _whatFor.text,
-          occurredAt: _occurredAt(ref.read(clockProvider)()),
-        );
-    if (mounted) context.pop();
+    final repo = ref.read(transactionRepositoryProvider);
+    final now = ref.read(clockProvider)();
+    if (_existing case final tx?) {
+      // Keep the time of day when the day itself did not change.
+      final at = _day == _Day.today && _sameDay(tx.occurredAt.toLocal(), now)
+          ? tx.occurredAt
+          : _occurredAt(now);
+      await repo.editCashExpense(
+        tx.id,
+        amount: amount,
+        whatFor: _whatFor.text,
+        occurredAt: at,
+        categoryId: category.first.id,
+      );
+    } else {
+      await repo.addCashExpense(
+        amount: amount,
+        categoryId: category.first.id,
+        whatFor: _whatFor.text,
+        occurredAt: _occurredAt(now),
+      );
+    }
+    if (mounted) _leave();
   }
 
   @override
@@ -113,7 +217,7 @@ class _CashExpenseScreenState extends ConsumerState<CashExpenseScreen> {
                     offset: const Offset(-10, 0),
                     child: IconButton(
                       tooltip: 'Back',
-                      onPressed: () => context.pop(),
+                      onPressed: _leave,
                       icon: const Icon(Icons.chevron_left, size: 32),
                       color: AppColors.ink,
                     ),
@@ -126,7 +230,7 @@ class _CashExpenseScreenState extends ConsumerState<CashExpenseScreen> {
                 label: 'Amount in rupees',
                 child: TextField(
                   controller: _amount,
-                  autofocus: true,
+                  autofocus: _existing == null,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -167,6 +271,7 @@ class _CashExpenseScreenState extends ConsumerState<CashExpenseScreen> {
                 names: [for (final c in categories) c.name],
                 selected: _categoryName,
                 onSelected: (name) => setState(() => _categoryName = name),
+                onNew: _newCategory,
               ),
               const SizedBox(height: 20),
               Text('When', style: mukta(17, FontWeight.w700)),
@@ -192,7 +297,20 @@ class _CashExpenseScreenState extends ConsumerState<CashExpenseScreen> {
                 },
               ),
               const SizedBox(height: 24),
-              PrimaryButton(label: 'Save', onPressed: canSave ? _save : null),
+              PrimaryButton(
+                label: _existing == null ? 'Save' : 'Save changes',
+                onPressed: canSave ? _save : null,
+              ),
+              if (_existing != null)
+                TextButton(
+                  onPressed: _saving ? null : _delete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.rust,
+                    minimumSize: const Size(48, 48),
+                    textStyle: mukta(16, FontWeight.w600),
+                  ),
+                  child: const Text('Delete this expense'),
+                ),
             ],
           ),
         ),
@@ -200,6 +318,9 @@ class _CashExpenseScreenState extends ConsumerState<CashExpenseScreen> {
     );
   }
 }
+
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
 
 /// Up to 8 digits of rupees and 2 of paise. Anything else is refused.
 final _amountFormatter = TextInputFormatter.withFunction(

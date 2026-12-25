@@ -314,8 +314,14 @@ void main() {
     expect(find.text('+₹320'), findsOneWidget);
     await scrollTop(tester, find.text('Add expense with Aarav'));
 
-    // Recording a payment settles the one-to-one part.
-    await scrollTop(tester, find.text('Record payment'));
+    // Recording a payment settles the one-to-one part. It is in the header,
+    // so scroll back up.
+    await tester.dragUntilVisible(
+      find.text('Record payment'),
+      find.byType(ListView).last,
+      const Offset(0, 300),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Record payment'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aarav paid me'));
@@ -415,6 +421,86 @@ void main() {
     await tester.tap(find.text('Enter their code'));
     await tester.pumpAndSettle();
     expect(find.text('Code from your friend'), findsOneWidget);
+  });
+
+  testWidgets('archiving a group hides it, and Unarchive brings it back', (
+    tester,
+  ) async {
+    // No bills: everyone is even.
+    shared.seedGroup(goa);
+    await open(tester, '/split/group/goa');
+    await scrollTop(tester, find.text('Archive this group'));
+    await tester.tap(find.text('Archive this group'));
+    await tester.pumpAndSettle();
+    expect(find.text('Archive Goa trip?'), findsOneWidget);
+    await tester.tap(find.text('Archive'));
+    await tester.pumpAndSettle();
+
+    // Back on the Split tab, without it.
+    expect(find.text('Goa trip'), findsNothing);
+    await scrollTop(tester, find.text('Archived (1)'));
+    await tester.tap(find.text('Archived (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Goa trip'), findsOneWidget);
+    await tester.tap(find.text('Unarchive'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing archived.'), findsOneWidget);
+  });
+
+  testWidgets('a group with money owed cannot be archived', (tester) async {
+    shared.seedGroup(goa);
+    shared.seedExpense(bill('e1', 'vivek', {'vivek': 50000, 'aarav': 50000}));
+    await open(tester, '/split/group/goa');
+    await scrollTop(tester, find.text('Settle up first to archive'));
+    final button = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Settle up first to archive'),
+    );
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('an archived group comes back when a new bill is added', (
+    tester,
+  ) async {
+    shared.seedGroup(goa);
+    // Archived on 20 Dec; a bill dated 22 Dec came after.
+    shared.seedExpense(bill('e1', 'vivek', {'vivek': 50000}));
+    await open(
+      tester,
+      '/split',
+      profile: FakeProfile(
+        Profile(name: 'Vivek', archived: {'goa': DateTime.utc(2026, 12, 20)}),
+      ),
+    );
+    expect(find.text('Goa trip'), findsOneWidget);
+    expect(find.textContaining('Archived ('), findsNothing);
+  });
+
+  testWidgets('a bill in a group can be changed and deleted', (tester) async {
+    shared.seedGroup(goa);
+    shared.seedExpense(bill('e1', 'vivek', {'vivek': 50000, 'aarav': 50000}));
+    await open(tester, '/split/group/goa');
+    await tester.tap(find.text('Hotel'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit bill'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Hotel, 2 nights');
+    await scrollTop(tester, find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    final e = shared.expenses['goa']!['e1']!;
+    expect(e.title, 'Hotel, 2 nights');
+    expect(e.amount, Money(100000));
+    expect(e.createdBy, 'vivek');
+
+    await tester.tap(find.text('Hotel, 2 nights'));
+    await tester.pumpAndSettle();
+    await scrollTop(tester, find.text('Delete this bill'));
+    await tester.tap(find.text('Delete this bill'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(shared.expenses['goa']!['e1']!.deleted, isTrue);
+    expect(find.text('No expenses yet.'), findsOneWidget);
   });
 
   testWidgets('Split screens survive 1.3x text', (tester) async {

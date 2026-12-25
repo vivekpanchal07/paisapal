@@ -43,13 +43,22 @@ class SignInCancelled implements Exception {
 
 /// The user's own private profile (users/{uid}).
 class Profile {
-  const Profile({required this.name, this.upiId, this.backupKey});
+  const Profile({
+    required this.name,
+    this.upiId,
+    this.backupKey,
+    this.archived = const {},
+  });
 
   final String name;
   final String? upiId;
 
   /// Base64 key for the Drive backup.
   final String? backupKey;
+
+  /// Groups and one-to-one splits I archived: groupId → when (UTC). Only I
+  /// see this; the group itself is unchanged.
+  final Map<String, DateTime> archived;
 }
 
 abstract interface class ProfileRepository {
@@ -58,6 +67,9 @@ abstract interface class ProfileRepository {
   /// Saves name and UPI id here and in every group's memberInfo.
   Future<void> saveDetails({required String name, String? upiId});
   Future<void> saveBackupKey(String key);
+
+  /// Archives [groupId] for me at [at], or unarchives it when [at] is null.
+  Future<void> setArchived(String groupId, DateTime? at);
 }
 
 /// What an invite shows before joining.

@@ -7,7 +7,6 @@ import '../../app/shared_providers.dart';
 import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../core/widgets/buttons.dart';
-import '../../domain/shared.dart';
 import 'friend_screen.dart';
 import 'sign_in_screen.dart';
 
@@ -34,12 +33,14 @@ class _Friends extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final overview = ref.watch(friendsOverviewProvider);
-    // One-to-one splits show as friends, not groups.
+    // One-to-one splits show as friends, not groups. Archived ones are left
+    // out (design 27).
     final groups = [
-      for (final g in ref.watch(groupsProvider).value ?? const <SharedGroup>[])
-        if (!g.isDirect) g,
+      for (final s in overview.value?.groups ?? const <GroupSummary>[])
+        if (!s.group.isDirect) s,
     ];
     final friends = overview.value?.friends ?? const <FriendBalance>[];
+    final archivedCount = overview.value?.archived.length ?? 0;
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -107,8 +108,17 @@ class _Friends extends ConsumerWidget {
                     ),
                   ),
                 ),
-              for (final s in overview.value?.groups ?? const <GroupSummary>[])
-                if (!s.group.isDirect) _GroupRow(summary: s),
+              for (final s in groups) _GroupRow(summary: s),
+              if (archivedCount > 0) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _Link(
+                    label: 'Archived ($archivedCount)',
+                    onTap: () => context.go('/split/archived'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

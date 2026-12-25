@@ -6,6 +6,7 @@ import 'package:paisapal/app/providers.dart';
 import 'package:paisapal/app/shared_providers.dart';
 import 'package:paisapal/data/database.dart';
 import 'package:paisapal/domain/shared_repositories.dart';
+import 'package:paisapal/platform/app_info.dart';
 import 'package:paisapal/platform/platform_bridge.dart';
 
 import 'shared_fakes.dart';
@@ -57,4 +58,5 @@ List<Override> testOverrides({
   ),
   backupRepositoryProvider.overrideWithValue(backup ?? FakeBackup()),
   launchersProvider.overrideWithValue(launchers ?? FakeLaunchers()),
+  appVersionProvider.overrideWith((ref) async => 'Version 1.0.0 (build 1)'),
 ];

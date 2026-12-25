@@ -11,6 +11,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/form_parts.dart';
 import '../../domain/shared.dart';
 import '../../platform/launchers.dart';
+import 'archive.dart';
 
 /// Design 19: one friend, what we stand at across every group, and what we
 /// split just between the two of us.
@@ -204,16 +205,57 @@ class _FriendPage extends ConsumerWidget {
                 label: directId != null
                     ? 'Add expense with ${f.name}'
                     : 'Split just with ${f.name}',
-                onPressed: () => context.go(
-                  directId != null
-                      ? '/split/group/$directId/add'
-                      : '/split/add-friend?name=${Uri.encodeQueryComponent(f.name)}',
-                ),
+                onPressed: () => _addExpense(context, ref),
               ),
+              if (directId != null) ...[
+                const SizedBox(height: 4),
+                ArchiveButton(
+                  groupId: directId,
+                  name: f.name,
+                  what: 'friend',
+                  even:
+                      f.parts
+                          .where((p) => p.isDirect)
+                          .firstOrNull
+                          ?.amount
+                          .isZero ??
+                      true,
+                ),
+              ],
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+extension on _FriendPage {
+  /// A new one-to-one bill. An archived one-to-one split with this friend is
+  /// brought back instead of making a second one.
+  Future<void> _addExpense(BuildContext context, WidgetRef ref) async {
+    final f = friend;
+    var directId = f.directGroupId;
+    if (directId == null) {
+      final archived =
+          ref.read(friendsOverviewProvider).value?.archived ?? const [];
+      directId = archived
+          .where(
+            (s) =>
+                s.group.isDirect &&
+                s.group.otherThan(s.myId) != null &&
+                friendKey(s.group, s.group.otherThan(s.myId)!.id) == f.key,
+          )
+          .firstOrNull
+          ?.group
+          .id;
+      if (directId != null) await setArchived(ref, directId, false);
+    }
+    if (!context.mounted) return;
+    context.go(
+      directId != null
+          ? '/split/group/$directId/add'
+          : '/split/add-friend?name=${Uri.encodeQueryComponent(f.name)}',
     );
   }
 }
@@ -339,15 +381,19 @@ class _DirectHistory extends ConsumerWidget {
           final theirs = e.amount - mine;
           return (
             date: e.date,
-            row: _HistoryLine(
-              title: e.title.isEmpty ? 'Expense' : e.title,
-              subtitle: iPaid
-                  ? 'You paid ${e.amount.format()} · $friendName\'s share '
-                        '${theirs.format()} · ${shortDate(e.date)}'
-                  : '$friendName paid ${e.amount.format()} · your share '
-                        '${mine.format()} · ${shortDate(e.date)}',
-              amount: iPaid ? '+${theirs.format()}' : '−${mine.format()}',
-              color: iPaid ? AppColors.indigo : AppColors.rust,
+            // Tap to change or delete the bill.
+            row: InkWell(
+              onTap: () => context.go('/split/group/$groupId/edit/${e.id}'),
+              child: _HistoryLine(
+                title: e.title.isEmpty ? 'Expense' : e.title,
+                subtitle: iPaid
+                    ? 'You paid ${e.amount.format()} · $friendName\'s share '
+                          '${theirs.format()} · ${shortDate(e.date)}'
+                    : '$friendName paid ${e.amount.format()} · your share '
+                          '${mine.format()} · ${shortDate(e.date)}',
+                amount: iPaid ? '+${theirs.format()}' : '−${mine.format()}',
+                color: iPaid ? AppColors.indigo : AppColors.rust,
+              ),
             ),
           );
         }(),

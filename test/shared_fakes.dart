@@ -69,6 +69,7 @@ class FakeProfile implements ProfileRepository {
         name: name,
         upiId: upiId,
         backupKey: profile?.backupKey,
+        archived: profile?.archived ?? const {},
       );
 
   @override
@@ -76,7 +77,24 @@ class FakeProfile implements ProfileRepository {
     name: profile?.name ?? '',
     upiId: profile?.upiId,
     backupKey: key,
+    archived: profile?.archived ?? const {},
   );
+
+  @override
+  Future<void> setArchived(String groupId, DateTime? at) async {
+    final archived = {...?profile?.archived};
+    if (at == null) {
+      archived.remove(groupId);
+    } else {
+      archived[groupId] = at;
+    }
+    profile = Profile(
+      name: profile?.name ?? '',
+      upiId: profile?.upiId,
+      backupKey: profile?.backupKey,
+      archived: archived,
+    );
+  }
 }
 
 /// Groups, expenses and settle-ups kept in memory, as Firestore would.

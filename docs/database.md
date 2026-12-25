@@ -37,7 +37,7 @@ Indexes: `occurred_at`, `(category_id, occurred_at)`, `status`, `reference_no`.
 
 ## Shared (Cloud Firestore, from step 5)
 ```
-users/{uid}                          name, photoUrl?, upiId?, backupKey
+users/{uid}                          name, photoUrl?, upiId?, backupKey, archived? {groupId: when}
 groups/{groupId}                     name, type (group, direct), memberIds[], createdBy, createdAt,
                                      memberInfo {uid: {name, upiId?}},
                                      guests {guestId: {name, email?}}, claims {guestId: uid},
@@ -52,6 +52,7 @@ invites/{code}                       groupId, groupName, createdBy, createdByNam
 - **memberInfo** keeps names and UPI ids inside the group, so only the group's members see them. Each member can change only their own entry.
 - **users/{uid}** is private to that user. `backupKey` is the key of their encrypted Drive backup (option A: restoring needs only Google sign-in).
 - **One-to-one splits.** Two friends without a group use a `direct` group. It is made with exactly one guest, the friend, and its `name` is the friend's name as the maker typed it; the app shows each side the other person's name. Its invite is a *friend code*: it carries `guestId`, and joining with it adds the friend as the second and last member and, in the same write, sets `claims[guestId]`, so no email match is needed. No guest can be added to a direct group later. On the Split tab direct groups are listed as friends, not groups.
+- **Archive.** Groups are never deleted. A user can archive a group or a one-to-one split once their own balance there is zero: `users/{uid}.archived[groupId]` holds when. It is private to that user, and the group itself is unchanged. A bill or settle-up dated after that time brings it back; Unarchive removes the entry.
 - Balances are calculated from expenses and settlements, never stored.
 - Security rules, tested on the Firestore emulator (`firebase/`): anyone can sign up, but only people in `memberIds` can read or write a group and what is under it. Joining needs a valid, unexpired invite and adds only yourself. A guest can be claimed only by the user whose verified email matches. A user can read and write only their own `users` document. Payers and shares must be people of the group. Nothing is deleted; expenses and settlements are marked `deleted`.
 - Never store: SMS text, account digits, personal transactions, budgets.

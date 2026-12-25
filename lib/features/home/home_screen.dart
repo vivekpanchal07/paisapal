@@ -360,28 +360,37 @@ class _RecentRow extends StatelessWidget {
       amount = tx.myShare.format();
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.line)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tx.title, style: mukta(16, FontWeight.w600)),
-                Text(
-                  subtitle,
-                  style: mukta(14, FontWeight.w400, color: AppColors.mutedText),
-                ),
-              ],
+    // Tap to change it (designs 29 and 30).
+    return InkWell(
+      onTap: () => context.push('/payment/${tx.id}'),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.line)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tx.title, style: mukta(16, FontWeight.w600)),
+                  Text(
+                    subtitle,
+                    style: mukta(
+                      14,
+                      FontWeight.w400,
+                      color: AppColors.mutedText,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Text(amount, style: mukta(17, FontWeight.w700)),
-        ],
+            const SizedBox(width: 12),
+            Text(amount, style: mukta(17, FontWeight.w700)),
+          ],
+        ),
       ),
     );
   }

@@ -10,6 +10,20 @@ abstract interface class CategoryRepository {
   /// Active categories in display order.
   Stream<List<Category>> watchActive();
   Future<List<Category>> active();
+
+  /// Active ones first, then archived (design 31).
+  Stream<List<Category>> watchAll();
+
+  /// A new category at the end. Null when one with that name (any case)
+  /// already exists.
+  Future<Category?> add(String name);
+
+  /// False when another category already has [name].
+  Future<bool> rename(String id, String name);
+  Future<void> setArchived(String id, bool archived);
+
+  /// How many payments are in the category, to say what a rename changes.
+  Future<int> paymentCount(String id);
 }
 
 abstract interface class AccountRepository {
@@ -131,6 +145,26 @@ abstract interface class TransactionRepository {
   Future<void> linkSettleUp(String smsTransactionId, String settlementRowId);
 
   Future<MoneyTransaction?> byId(String id);
+
+  /// Changes a cash expense I typed in (design 30). Nothing else can change
+  /// its amount: an SMS amount comes from the bank.
+  Future<void> editCashExpense(
+    String id, {
+    required Money amount,
+    required String whatFor,
+    required DateTime occurredAt,
+    required String categoryId,
+  });
+
+  /// Removes a cash expense I typed in. Other rows are set aside instead.
+  Future<void> deleteCashExpense(String id);
+
+  /// My own payment a shared bill was split from, if any. Its amount then
+  /// comes from the bank and stays fixed.
+  Future<MoneyTransaction?> bySharedExpenseId(String expenseId);
+
+  /// My own note on a payment from SMS (design 29).
+  Future<void> setNote(String id, String note);
 
   Stream<MoneyTransaction?> watchById(String id);
 

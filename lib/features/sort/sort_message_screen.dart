@@ -10,6 +10,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/category_grid.dart';
 import '../../domain/models.dart';
 import '../../sms/sms_parser.dart';
+import '../categories/category_sheet.dart';
 import '../friends/split_bill_screen.dart' show canSplit;
 import 'sort_screen.dart' show channelLabel;
 
@@ -96,7 +97,7 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) => _NotExpenseSheet(
+      builder: (context) => NotExpenseSheet(
         isIncome: d.transaction.type == TransactionType.income,
       ),
     );
@@ -316,6 +317,10 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
         names: [for (final c in categories) c.name],
         selected: selected,
         onSelected: (name) => setState(() => _picked = name),
+        onNew: () async {
+          final name = await showCategorySheet(context);
+          if (name != null && mounted) setState(() => _picked = name);
+        },
       ),
       if (tx.merchant.isNotEmpty && selected != null) ...[
         const SizedBox(height: 8),
@@ -555,8 +560,8 @@ class _QuestionCard extends StatelessWidget {
   }
 }
 
-class _NotExpenseSheet extends StatelessWidget {
-  const _NotExpenseSheet({required this.isIncome});
+class NotExpenseSheet extends StatelessWidget {
+  const NotExpenseSheet({super.key, required this.isIncome});
 
   final bool isIncome;
 

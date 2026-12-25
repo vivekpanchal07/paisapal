@@ -52,6 +52,9 @@ void main() {
   Future<void> tapSave(WidgetTester tester, String label) async {
     final button = find.widgetWithText(FilledButton, label);
     await tester.ensureVisible(button);
+    // Scroll to the end, so the tab bar does not cover the button.
+    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();
   }
@@ -142,12 +145,7 @@ void main() {
     // Tapping the current tab again returns to the test list.
     await tester.tap(find.text('Sort').last);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('₹80 at dhruv'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('₹80 at dhruv'));
+    await tester.tap(find.text('dhruv'));
     await tester.pumpAndSettle();
     expect(find.text('1 of 1 to sort'), findsOneWidget);
     expect(tx.id, isNotEmpty);
