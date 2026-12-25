@@ -4,6 +4,7 @@ library;
 
 import '../core/money.dart';
 import 'models.dart';
+import 'shared.dart';
 
 abstract interface class CategoryRepository {
   /// Active categories in display order.
@@ -94,6 +95,40 @@ abstract interface class TransactionRepository {
 
   /// Everything the Sort screen shows for one waiting payment.
   Future<SortDetails?> sortDetails(String transactionId);
+
+  // ---- Sharing (step 5) ---------------------------------------------------
+
+  /// "Save split" on one of my own payments: it now belongs to a shared
+  /// expense, and only [myShare] counts as my spending.
+  Future<void> linkSplit(
+    String transactionId, {
+    required String groupId,
+    required String expenseId,
+    required Money myShare,
+    required String categoryId,
+  });
+
+  /// Keeps the local row for a shared expense in step with Firestore:
+  /// a friend's payment with a share for me becomes a waiting payment; a
+  /// change updates my share; a deletion sets it aside. [myIds] is my uid
+  /// and any guest ids I have claimed.
+  Future<void> syncSharedExpense(
+    SharedExpense expense, {
+    required Set<String> myIds,
+    required String payerName,
+  });
+
+  /// Keeps the local row for a settle-up in step. Never spending (rule 4).
+  Future<void> syncSettlement(
+    Settlement settlement, {
+    required Set<String> myIds,
+    required String otherName,
+  });
+
+  /// A bank SMS that is the money of a recorded settle-up: the SMS row
+  /// becomes the settle-up (not spending) and the duplicate record is set
+  /// aside.
+  Future<void> linkSettleUp(String smsTransactionId, String settlementRowId);
 
   Future<MoneyTransaction?> byId(String id);
 

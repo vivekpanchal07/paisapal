@@ -1,0 +1,13 @@
+{
+  "name": "paisapal-rules-test",
+  "private": true,
+  "type": "module",
+  "description": "Tests for firebase/firestore.rules on the Firestore emulator.",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-paisapal \"node --test rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.1"
+  }
+}

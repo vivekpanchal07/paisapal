@@ -11,8 +11,8 @@ One step at a time. Review, run on a real phone, commit, then go on.
 - [x] **2. Local data.** Money type, Drift database, accounts, categories, manual expense, Home list.
 - [x] **3. Sorting.** Sort screen, merchant rules, duplicates, transfers, refunds, card bill payments.
 - [x] **4. Budgets.** Limits, safe to spend, 80% and 100% alerts, Budgets screen.
-- [ ] **5. Friends.** Firebase set-up, Google sign-in, groups, split screen, balances, settle by UPI, WhatsApp reminder, security rules with tests.
-- [ ] **6. Finish.** Reports, app lock, encrypted backup and restore, Excel export, signed release APK.
+- [x] **5. Friends.** Firebase set-up, Google sign-in, groups, people not on PaisaPal, invites, split screen, balances, settle by UPI, WhatsApp reminder, security rules with tests. Encrypted backup to Google Drive and restore (moved here from step 6).
+- [ ] **6. Finish.** Reports, app lock, Excel export, signed release APK.
 - [ ] **Later.** Push notifications, own server, iPhone.
 
 ## SMS samples

@@ -153,14 +153,41 @@ void main() {
     expect(tx.id, isNotEmpty);
   });
 
-  testWidgets('"Not an expense" sets a card bill aside as no spending', (
+  testWidgets('arrows move between waiting payments without sorting', (
     tester,
   ) async {
+    final first = await save(_cosmos);
+    await save(_swiggy, minute: 1);
+    // Newest first: Swiggy is 1 of 2.
+    await open(tester, '/sort/${first.id}');
+    expect(find.text('2 of 2 to sort'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.chevron_right),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.byTooltip('Previous message'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 2 to sort'), findsOneWidget);
+    expect(find.text('₹450'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next message'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 of 2 to sort'), findsOneWidget);
+    // Nothing was sorted on the way.
+    final saved = await DriftTransactionRepository(db).byId(first.id);
+    expect(saved!.status, TransactionStatus.pending);
+  });
+
+  testWidgets('"Ignore" sets a card bill aside as no spending', (tester) async {
     final tx = await save(_cosmos);
     await open(tester, '/sort/${tx.id}');
 
-    await tester.tap(find.text('Not an expense'));
-    await tester.pumpAndSettle();
+    await tapSave(tester, 'Ignore, not an expense');
     expect(find.text('What is this payment?'), findsOneWidget);
     await tester.tap(find.text('Credit card bill'));
     await tester.pumpAndSettle();

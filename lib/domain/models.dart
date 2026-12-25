@@ -65,6 +65,8 @@ class MoneyTransaction {
     this.referenceNo,
     this.toAccountId,
     this.refundOfId,
+    this.sharedGroupId,
+    this.sharedExpenseId,
   });
 
   final String id;
@@ -94,6 +96,15 @@ class MoneyTransaction {
   final String? refundOfId;
 
   bool get isRefund => refundOfId != null;
+
+  /// Set when this payment is part of an expense shared with friends.
+  final String? sharedGroupId;
+
+  /// The shared expense's id, or `settlement:{id}` for a settle-up.
+  final String? sharedExpenseId;
+
+  bool get isSharedWithFriends => sharedExpenseId != null;
+  bool get isSettleUp => source == TransactionSource.settlement;
 
   /// The name to show: the merchant, or else what kind of row it is.
   String get title {
@@ -133,6 +144,7 @@ class SortDetails {
     this.accountName,
     this.partnerAccountName,
     this.refundCandidates = const [],
+    this.settleUp,
   });
 
   final MoneyTransaction transaction;
@@ -159,6 +171,10 @@ class SortDetails {
 
   /// For a refund: recent payments it could be giving money back for.
   final List<MoneyTransaction> refundCandidates;
+
+  /// A recorded settle-up this bank SMS looks like (same amount, same
+  /// direction, within 3 days). Its note names the friend.
+  final MoneyTransaction? settleUp;
 }
 
 /// What the message's wording suggests, as worked out by the parser.

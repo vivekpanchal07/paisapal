@@ -1,0 +1,222 @@
+rules_version = '2';
+
+// PaisaPal shared data. See docs/database.md.
+// Anyone can sign up; a group and everything under it is visible only to its
+// members. Tested in firebase/rules-test.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    function groupDoc(gid) {
+      return get(/databases/$(database)/documents/groups/$(gid)).data;
+    }
+
+    function isMember(gid) {
+      return signedIn() && me() in groupDoc(gid).memberIds;
+    }
+
+    // Members and guests: everyone who can pay or owe in the group.
+    function peopleOf(g) {
+      return g.memberIds.concat(g.guests.keys());
+    }
+
+    function changed(before, after) {
+      return after.diff(before).affectedKeys();
+    }
+
+    // ---- Users: private to each user -----------------------------------
+    match /users/{userId} {
+      allow read, write: if signedIn() && me() == userId;
+    }
+
+    // ---- Invites --------------------------------------------------------
+    match /invites/{code} {
+      // Read one by its code, never list them.
+      allow get: if signedIn() && resource.data.expiresAt > request.time;
+      allow list: if false;
+      allow create: if signedIn()
+        && isMember(request.resource.data.groupId)
+        && request.resource.data.createdBy == me()
+        && request.resource.data.keys().hasOnly(
+             ['groupId', 'groupName', 'createdBy', 'createdByName', 'expiresAt',
+              'guestId'])
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(8, 'd')
+        && code.size() == 6;
+      allow update, delete: if false;
+    }
+
+    // ---- Groups ---------------------------------------------------------
+    match /groups/{gid} {
+
+      function validGroup(g) {
+        return g.keys().hasAll(
+                 ['name', 'type', 'memberIds', 'createdBy', 'createdAt',
+                  'memberInfo', 'guests', 'claims'])
+          && g.keys().hasOnly(
+                 ['name', 'type', 'memberIds', 'createdBy', 'createdAt',
+                  'memberInfo', 'guests', 'claims', 'lastJoinCode', 'lastClaim'])
+          && g.name is string && g.name.size() > 0 && g.name.size() <= 60
+          && g.type in ['group', 'direct']
+          && g.memberIds is list && g.memberInfo is map
+          && g.guests is map && g.claims is map;
+      }
+
+      // A member changing the group: never who is in it, who made it, or
+      // anyone else's name and UPI id. Claims go through claimGuest().
+      function memberEdit() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return me() in before.memberIds
+          && validGroup(after)
+          && after.memberIds == before.memberIds
+          && after.createdBy == before.createdBy
+          && after.type == before.type
+          && after.claims == before.claims
+          && changed(before.memberInfo, after.memberInfo).hasOnly([me()])
+          // A direct group keeps its one friend: no one added or removed.
+          && (before.type != 'direct'
+              || after.guests.keys().toSet() == before.guests.keys().toSet());
+      }
+
+      // A member taking over a guest added with their verified email. The
+      // request names the guest in lastClaim; exactly that one claim is added.
+      function claimGuest() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let guestId = after.get('lastClaim', '');
+        return me() in before.memberIds
+          && validGroup(after)
+          && changed(before, after).hasOnly(['claims', 'memberInfo', 'lastClaim'])
+          && changed(before.memberInfo, after.memberInfo).hasOnly([me()])
+          && changed(before.claims, after.claims) == [guestId].toSet()
+          && !(guestId in before.claims)
+          && guestId in before.guests
+          && after.claims[guestId] == me()
+          && request.auth.token.email_verified == true
+          && before.guests[guestId].get('email', '') != ''
+          && before.guests[guestId].email.lower()
+               == request.auth.token.email.lower();
+      }
+
+      // Someone not yet in the group joining with a valid code: adds only
+      // themselves, with their own name.
+      function joinWithInvite() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let invite = get(/databases/$(database)/documents/invites/$(after.lastJoinCode)).data;
+        return before.type == 'group'
+          && !(me() in before.memberIds)
+          && invite.groupId == gid
+          && invite.expiresAt > request.time
+          && after.memberIds == before.memberIds.concat([me()])
+          && changed(before, after).hasOnly(['memberIds', 'memberInfo', 'lastJoinCode'])
+          && changed(before.memberInfo, after.memberInfo).hasOnly([me()]);
+      }
+
+      // A friend joining a direct group with its friend code: becomes the
+      // second and last member and, in the same write, takes over the guest
+      // they were added as. The code is the proof, so no email is needed.
+      function joinDirect() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let invite = get(/databases/$(database)/documents/invites/$(after.lastJoinCode)).data;
+        let guestId = after.get('lastClaim', '');
+        return before.type == 'direct'
+          && !(me() in before.memberIds)
+          && before.memberIds.size() == 1
+          && before.claims.size() == 0
+          && invite.groupId == gid
+          && invite.expiresAt > request.time
+          && invite.get('guestId', '') == guestId
+          && guestId in before.guests
+          && after.memberIds == before.memberIds.concat([me()])
+          && after.claims == {guestId: me()}
+          && changed(before, after).hasOnly(
+               ['memberIds', 'memberInfo', 'lastJoinCode', 'claims', 'lastClaim'])
+          && changed(before.memberInfo, after.memberInfo).hasOnly([me()]);
+      }
+
+      allow read: if signedIn() && me() in resource.data.memberIds;
+      allow create: if signedIn()
+        && validGroup(request.resource.data)
+        && request.resource.data.createdBy == me()
+        && request.resource.data.memberIds == [me()]
+        && request.resource.data.claims.size() == 0
+        && request.resource.data.memberInfo.keys().hasOnly([me()])
+        // A direct group is made with exactly one friend.
+        && (request.resource.data.type != 'direct'
+            || request.resource.data.guests.size() == 1);
+      allow update: if signedIn()
+        && (memberEdit() || claimGuest() || joinWithInvite() || joinDirect());
+      allow delete: if false;
+
+      // ---- Expenses -----------------------------------------------------
+      match /expenses/{eid} {
+        function validExpense(e) {
+          let g = groupDoc(gid);
+          return e.keys().hasAll(
+                   ['title', 'amountPaise', 'date', 'paidBy', 'shares',
+                    'splitMode', 'createdBy', 'updatedAt', 'deleted'])
+            && e.keys().hasOnly(
+                   ['title', 'amountPaise', 'date', 'paidBy', 'shares',
+                    'splitMode', 'createdBy', 'updatedAt', 'deleted'])
+            && e.title is string && e.title.size() <= 80
+            && e.amountPaise is int && e.amountPaise > 0
+            && e.date is timestamp && e.updatedAt is timestamp
+            && e.paidBy in peopleOf(g)
+            && e.shares is map && e.shares.size() > 0
+            && e.shares.keys().hasOnly(peopleOf(g))
+            && e.splitMode in ['equal', 'amount', 'percent', 'shares']
+            && e.deleted is bool;
+        }
+
+        allow read: if isMember(gid);
+        allow create: if isMember(gid)
+          && validExpense(request.resource.data)
+          && request.resource.data.createdBy == me()
+          && request.resource.data.deleted == false;
+        allow update: if isMember(gid)
+          && validExpense(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if false;
+      }
+
+      // ---- Settlements --------------------------------------------------
+      match /settlements/{sid} {
+        function validSettlement(s) {
+          let g = groupDoc(gid);
+          return s.keys().hasAll(
+                   ['from', 'to', 'amountPaise', 'date', 'method',
+                    'createdBy', 'deleted'])
+            && s.keys().hasOnly(
+                   ['from', 'to', 'amountPaise', 'date', 'method',
+                    'createdBy', 'deleted'])
+            && s.from in peopleOf(g) && s.to in peopleOf(g)
+            && s.from != s.to
+            && s.amountPaise is int && s.amountPaise > 0
+            && s.date is timestamp
+            && s.method in ['upi', 'cash']
+            && s.deleted is bool;
+        }
+
+        allow read: if isMember(gid);
+        allow create: if isMember(gid)
+          && validSettlement(request.resource.data)
+          && request.resource.data.createdBy == me()
+          && request.resource.data.deleted == false;
+        allow update: if isMember(gid)
+          && validSettlement(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if false;
+      }
+    }
+  }
+}

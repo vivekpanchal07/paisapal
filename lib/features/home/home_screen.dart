@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/colors.dart';
 import '../../app/providers.dart';
+import '../../app/shared_providers.dart';
 import '../../app/theme.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
@@ -40,6 +41,11 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 if (pending.isNotEmpty) ...[
                   _ToSortCard(pending: pending),
+                  const SizedBox(height: 16),
+                ],
+                if (ref.watch(friendsOverviewProvider).value case final o?
+                    when o.groups.isNotEmpty) ...[
+                  _FriendsCard(overview: o),
                   const SizedBox(height: 16),
                 ],
                 _RecentHeading(onAdd: () => context.push('/add-cash')),
@@ -104,6 +110,16 @@ class _Header extends StatelessWidget {
                         FontWeight.w400,
                         color: AppColors.mutedOnInk,
                       ),
+                    ),
+                  ),
+                  // Design 16: the only change to Home's header.
+                  Transform.translate(
+                    offset: const Offset(10, 0),
+                    child: IconButton(
+                      tooltip: 'Settings',
+                      onPressed: () => context.push('/settings'),
+                      icon: const Icon(Icons.settings_outlined),
+                      color: AppColors.mutedOnInk,
                     ),
                   ),
                 ],
@@ -225,6 +241,56 @@ class _ToSortCard extends StatelessWidget {
                 ),
               ),
               const Icon(Icons.chevron_right, color: AppColors.ink, size: 28),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Design 1: "You get back / You owe", which opens the Split tab.
+class _FriendsCard extends StatelessWidget {
+  const _FriendsCard({required this.overview});
+
+  final FriendsOverview overview;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(20));
+    Widget part(String label, Money amount, Color color) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: mukta(15, FontWeight.w400)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            amount.format(),
+            style: baloo(24, 700, color: color).copyWith(height: 1.2),
+          ),
+        ),
+      ],
+    );
+    return Material(
+      color: AppColors.card,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () => context.go('/split'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: part(
+                  'You get back',
+                  overview.comingIn,
+                  AppColors.indigo,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: part('You owe', overview.toPay, AppColors.rust)),
             ],
           ),
         ),

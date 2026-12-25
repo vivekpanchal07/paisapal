@@ -6,9 +6,20 @@ import 'package:material_ui/material_ui.dart';
 import '../core/widgets/app_tab_bar.dart';
 import '../features/budgets/budgets_screen.dart';
 import '../features/budgets/edit_budget_screen.dart';
+import '../features/friends/add_friend_screen.dart';
+import '../features/friends/add_person_screen.dart';
+import '../features/friends/friend_screen.dart';
 import '../features/friends/friends_screen.dart';
+import '../features/friends/group_screen.dart';
+import '../features/friends/join_group_screen.dart';
+import '../features/friends/new_group_screen.dart';
+import '../features/friends/settle_up_screen.dart';
+import '../features/friends/split_bill_screen.dart';
+import '../features/friends/your_details_screen.dart';
 import '../features/home/cash_expense_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/settings/restore_screen.dart';
+import '../features/settings/settings_screen.dart';
 import '../features/setup/permissions_screen.dart';
 import '../features/sort/sort_message_screen.dart';
 import '../features/sort/sort_screen.dart';
@@ -26,6 +37,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/add-cash',
         builder: (context, state) => const CashExpenseScreen(),
       ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/restore',
+        builder: (context, state) => const RestoreScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _TabShell(shell: shell),
         branches: [
@@ -40,6 +59,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                   key: ValueKey(state.pathParameters['id']),
                   transactionId: state.pathParameters['id']!,
                 ),
+                routes: [
+                  // "Split it": /sort/<id>/split?category=Food
+                  GoRoute(
+                    path: 'split',
+                    builder: (context, state) => SplitBillScreen(
+                      transactionId: state.pathParameters['id'],
+                      categoryName: state.uri.queryParameters['category'],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -53,7 +82,69 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          _tab('/split', const FriendsScreen()),
+          _tab(
+            '/split',
+            const FriendsScreen(),
+            routes: [
+              GoRoute(
+                path: 'details',
+                builder: (context, state) => const YourDetailsScreen(),
+              ),
+              GoRoute(
+                path: 'new-group',
+                builder: (context, state) => const NewGroupScreen(),
+              ),
+              GoRoute(
+                path: 'add-person',
+                builder: (context, state) => const AddPersonScreen(),
+              ),
+              GoRoute(
+                path: 'join',
+                builder: (context, state) => const JoinGroupScreen(),
+              ),
+              // /split/add-friend, ?group=<id> for an existing friend,
+              // ?name=Aarav to start with a name.
+              GoRoute(
+                path: 'add-friend',
+                builder: (context, state) => AddFriendScreen(
+                  key: ValueKey(state.uri.toString()),
+                  groupId: state.uri.queryParameters['group'],
+                  name: state.uri.queryParameters['name'],
+                ),
+              ),
+              GoRoute(
+                path: 'friend/:key',
+                builder: (context, state) =>
+                    FriendScreen(friendKey: state.pathParameters['key']!),
+              ),
+              GoRoute(
+                path: 'group/:groupId',
+                builder: (context, state) =>
+                    GroupScreen(groupId: state.pathParameters['groupId']!),
+                routes: [
+                  GoRoute(
+                    path: 'people',
+                    builder: (context, state) => NewGroupScreen(
+                      groupId: state.pathParameters['groupId'],
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'add',
+                    builder: (context, state) => SplitBillScreen(
+                      groupId: state.pathParameters['groupId'],
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'settle/:personId',
+                    builder: (context, state) => SettleUpScreen(
+                      groupId: state.pathParameters['groupId']!,
+                      personId: state.pathParameters['personId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ],
       ),
     ],

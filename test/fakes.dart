@@ -1,9 +1,14 @@
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:paisapal/app/backup_providers.dart';
 import 'package:paisapal/app/providers.dart';
+import 'package:paisapal/app/shared_providers.dart';
 import 'package:paisapal/data/database.dart';
+import 'package:paisapal/domain/shared_repositories.dart';
 import 'package:paisapal/platform/platform_bridge.dart';
+
+import 'shared_fakes.dart';
 
 const fakePhone = PhoneInfo(
   sdkInt: 35,
@@ -20,20 +25,36 @@ AppDatabase memoryDatabase() => AppDatabase(
   DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
 );
 
-/// Everything a widget test needs instead of the phone.
+/// Everything a widget test needs instead of the phone and Firebase.
+/// Signed out unless [user] is given.
 List<Override> testOverrides({
   required AppDatabase db,
   String start = '/home',
   PhoneInfo phone = fakePhone,
   Future<void> Function(String transactionId)? onCancelNotification,
+  SignedInUser? user,
+  InMemoryShared? shared,
+  FakeProfile? profile,
+  FakeBackup? backup,
+  FakeLaunchers? launchers,
+  bool sync = false,
 }) => [
   initialLocationProvider.overrideWithValue(start),
   databaseProvider.overrideWithValue(db),
   otherWritersProvider.overrideWithValue(null),
   budgetAlertsProvider.overrideWithValue(null),
+  autoBackupProvider.overrideWithValue(null),
+  if (!sync) sharedSyncProvider.overrideWithValue(null),
   clockProvider.overrideWithValue(() => fakeNow),
   phoneInfoProvider.overrideWith((ref) async => phone),
   cancelNotificationProvider.overrideWithValue(
     onCancelNotification ?? (_) async {},
   ),
+  authRepositoryProvider.overrideWithValue(FakeAuth(user)),
+  profileRepositoryProvider.overrideWithValue(profile ?? FakeProfile()),
+  sharedRepositoryProvider.overrideWithValue(
+    shared ?? InMemoryShared(uid: user?.uid ?? 'vivek'),
+  ),
+  backupRepositoryProvider.overrideWithValue(backup ?? FakeBackup()),
+  launchersProvider.overrideWithValue(launchers ?? FakeLaunchers()),
 ];

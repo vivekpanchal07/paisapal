@@ -53,7 +53,8 @@ void main() {
     const screens = {
       'Sort': 'Test a message',
       'Budgets': 'Set budget',
-      'Split': 'Coming in step 5.',
+      // Signed out, the Split tab is the sign-in screen.
+      'Split': 'Split bills with friends',
       'Home': 'Spent this month',
     };
     for (final MapEntry(key: label, value: body) in screens.entries) {

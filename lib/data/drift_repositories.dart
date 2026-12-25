@@ -8,6 +8,7 @@ import '../domain/categories.dart';
 import '../domain/merchant_key.dart';
 import '../domain/models.dart';
 import '../domain/repositories.dart';
+import '../domain/shared.dart';
 import '../sms/sms_parser.dart';
 import 'database.dart';
 
@@ -530,7 +531,212 @@ class DriftTransactionRepository implements TransactionRepository {
       refundCandidates: pending && hint == SortHint.refund
           ? await _refundCandidates(tx)
           : const [],
+      settleUp: pending && tx.source == TransactionSource.sms
+          ? await _settleUpFor(tx)
+          : null,
     );
+  }
+
+  /// A settle-up recorded in the app that this bank SMS is the money of:
+  /// money out matches a settle-up I paid, money in one I was paid. Same
+  /// amount, within 3 days, not matched to another SMS yet.
+  Future<MoneyTransaction?> _settleUpFor(MoneyTransaction tx) async {
+    if (tx.type == TransactionType.transfer) return null;
+    final t = _db.transactions;
+    final iPaid = tx.type == TransactionType.expense;
+    final query = _withCategory()
+      ..where(t.source.equalsValue(TransactionSource.settlement))
+      ..where(t.status.equalsValue(TransactionStatus.sorted))
+      ..where(t.smsId.isNull())
+      ..where(t.amountPaise.equals(tx.amount.paise))
+      // A settle-up I paid is stored with an account "from" (null) and
+      // marked by its note; see syncSettlement.
+      ..where(t.note.like(iPaid ? 'Settle-up with %' : '% paid you back'))
+      ..where(
+        t.occurredAt.isBetweenValues(
+          tx.occurredAt.subtract(const Duration(days: 3)),
+          tx.occurredAt.add(const Duration(days: 3)),
+        ),
+      )
+      ..orderBy([OrderingTerm.desc(t.occurredAt)])
+      ..limit(1);
+    final row = await query.getSingleOrNull();
+    return row == null ? null : _fromJoin(row);
+  }
+
+  // ---- Sharing --------------------------------------------------------------
+
+  @override
+  Future<void> linkSplit(
+    String transactionId, {
+    required String groupId,
+    required String expenseId,
+    required Money myShare,
+    required String categoryId,
+  }) => _write(
+    transactionId,
+    TransactionsCompanion(
+      status: const Value(TransactionStatus.sorted),
+      categoryId: Value(categoryId),
+      mySharePaise: Value(myShare.paise),
+      sharedGroupId: Value(groupId),
+      sharedExpenseId: Value(expenseId),
+    ),
+  );
+
+  Future<TransactionRow?> _bySharedId(String sharedId) =>
+      (_db.select(_db.transactions)
+            ..where((t) => t.sharedExpenseId.equals(sharedId))
+            ..limit(1))
+          .getSingleOrNull();
+
+  @override
+  Future<void> syncSharedExpense(
+    SharedExpense e, {
+    required Set<String> myIds,
+    required String payerName,
+  }) async {
+    final mine = myIds.fold<int>(0, (s, id) => s + (e.shares[id]?.paise ?? 0));
+    final iPaid = myIds.contains(e.paidBy);
+    final existing = await _bySharedId(e.id);
+
+    // Gone, or nothing of it is mine any more: set the local row aside.
+    if (e.deleted || (mine == 0 && !iPaid)) {
+      if (existing != null && existing.status != TransactionStatus.ignored) {
+        await _write(
+          existing.id,
+          // My own SMS payment counts as mine again once the split is gone.
+          existing.source == TransactionSource.sms
+              ? TransactionsCompanion(
+                  mySharePaise: Value(existing.amountPaise),
+                  sharedGroupId: const Value(null),
+                  sharedExpenseId: const Value(null),
+                )
+              : const TransactionsCompanion(
+                  status: Value(TransactionStatus.ignored),
+                ),
+        );
+      }
+      return;
+    }
+
+    if (existing != null) {
+      if (existing.mySharePaise != mine ||
+          existing.merchant != e.title ||
+          (existing.status == TransactionStatus.ignored &&
+              existing.source != TransactionSource.sms)) {
+        await _write(
+          existing.id,
+          TransactionsCompanion(
+            mySharePaise: Value(mine),
+            merchant: Value(e.title),
+            status: existing.status == TransactionStatus.ignored
+                ? const Value(TransactionStatus.pending)
+                : const Value.absent(),
+          ),
+        );
+      }
+      return;
+    }
+
+    // New to this phone: a friend's payment with a share for me, or one I
+    // added in a group without a bank message. It waits for a category.
+    final now = _now().toUtc();
+    await _db
+        .into(_db.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            id: newId(),
+            type: TransactionType.expense,
+            status: mine == 0
+                ? TransactionStatus.sorted
+                : TransactionStatus.pending,
+            amountPaise: iPaid ? e.amount.paise : 0,
+            mySharePaise: mine,
+            merchant: Value(e.title),
+            note: Value(iPaid ? '' : '$payerName paid ${e.amount.format()}'),
+            occurredAt: e.date.toUtc(),
+            source: TransactionSource.split,
+            sharedGroupId: Value(e.groupId),
+            sharedExpenseId: Value(e.id),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+  }
+
+  @override
+  Future<void> syncSettlement(
+    Settlement s, {
+    required Set<String> myIds,
+    required String otherName,
+  }) async {
+    final iPaid = myIds.contains(s.from);
+    final iGot = myIds.contains(s.to);
+    final key = 'settlement:${s.id}';
+    final existing = await _bySharedId(key);
+    if (s.deleted || !(iPaid || iGot)) {
+      if (existing != null) {
+        await _write(
+          existing.id,
+          const TransactionsCompanion(status: Value(TransactionStatus.ignored)),
+        );
+      }
+      return;
+    }
+    if (existing != null) return;
+
+    final now = _now().toUtc();
+    await _db
+        .into(_db.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            id: newId(),
+            type: TransactionType.transfer,
+            status: TransactionStatus.sorted,
+            amountPaise: s.amount.paise,
+            mySharePaise: 0,
+            note: Value(
+              iPaid ? 'Settle-up with $otherName' : '$otherName paid you back',
+            ),
+            occurredAt: s.date.toUtc(),
+            source: TransactionSource.settlement,
+            sharedGroupId: Value(s.groupId),
+            sharedExpenseId: Value(key),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+  }
+
+  @override
+  Future<void> linkSettleUp(String smsTransactionId, String settlementRowId) {
+    return _db.transaction(() async {
+      final sms = await byId(smsTransactionId);
+      final record = await byId(settlementRowId);
+      if (sms == null || record == null) return;
+      // The SMS row keeps the account, so account amounts see the money move.
+      await _write(
+        smsTransactionId,
+        TransactionsCompanion(
+          type: const Value(TransactionType.transfer),
+          status: const Value(TransactionStatus.sorted),
+          mySharePaise: const Value(0),
+          categoryId: const Value(null),
+          note: Value(record.note),
+        ),
+      );
+      final smsRow = await (_db.select(
+        _db.transactions,
+      )..where((t) => t.id.equals(smsTransactionId))).getSingle();
+      await _write(
+        settlementRowId,
+        TransactionsCompanion(
+          status: const Value(TransactionStatus.ignored),
+          smsId: Value(smsRow.smsId),
+        ),
+      );
+    });
   }
 
   Future<String?> _smsBody(String transactionId) async {
@@ -715,4 +921,6 @@ MoneyTransaction _transaction(TransactionRow r, CategoryRow? c) =>
       referenceNo: r.referenceNo,
       toAccountId: r.toAccountId,
       refundOfId: r.refundOfId,
+      sharedGroupId: r.sharedGroupId,
+      sharedExpenseId: r.sharedExpenseId,
     );

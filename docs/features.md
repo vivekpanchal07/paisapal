@@ -6,7 +6,7 @@
 - Detect bank, UPI and card messages. Ignore OTPs, promotions, balance alerts and payment requests.
 - Extract amount, debit or credit, merchant, last digits of the account, date and reference number.
 - Notify: "₹450 at Swiggy. Which category?" with up to three buttons: the suggested category, Split, More.
-- "More" opens the Sort screen. Unanswered messages wait there.
+- "More" opens the Sort screen. Unanswered messages wait there. Arrows move between them without sorting, and "Ignore" sets one aside after asking what it is (own transfer, card bill, or something else), so it never counts as spending (design 23).
 - "Always use Food for Swiggy" saves a merchant rule. A rule suggests a category; it does not skip the question in version 1.
 - Must work when the app is closed. On opening, also check for messages missed since the last run.
 - Drop duplicates: same reference number, or same amount, account and direction within a few minutes. When unsure, ask instead of dropping.
@@ -37,16 +37,25 @@
 - Show who owes whom, simplify debts inside a group, and record settlements.
 - "Pay by UPI" opens a UPI app with the amount filled in. The user confirms that it went through; the app never assumes it did.
 - "Remind" opens WhatsApp with a ready message.
+- Sign in with Google to split. Anyone can sign up; people only see a group once they join it with its code (valid 7 days). Budgets and sorting work without signing in.
+- **Someone not on PaisaPal** can be added to a group by name, with an optional email. They pay and owe like anyone else, and everyone in the group sees their records. If they later sign in with that email and join, the app asks "Is this you?" and their records become theirs.
+- **One-to-one with a friend, no group needed** (designs 17–20). "Add friend" on the Split tab takes a name and an optional email. A friend on PaisaPal gets a friend code (7 days, one person) and joins as that friend directly. The friend page shows the total between you two across every group, where it comes from, and what you split just between you; recording a payment there settles the one-to-one part. "Split it" offers friends first, then groups.
+- A friend's expense with a share for you waits on the Sort screen until you give it a category.
+- A bank SMS for a settle-up is matched to it and never counted as spending.
+
+### Backup
+- Encrypted backup of everything on the phone to the user's own Google Drive, once a day while the app is used, and on demand. Restore is offered when signing in on a phone with no data. The key is kept in the user's account, so Google sign-in is all a restore needs.
+- Without signing in: export a password-protected backup file, and import it.
+- Groups, shared expenses, settle-ups and guests are in Firestore anyway, so they come back with sign-in.
 
 ### Reports and safety
 - Month by category, and month-by-month trend.
 - PIN or fingerprint lock.
-- Encrypted backup to the user's own Google Drive, and restore.
 - Export to Excel.
 
 ## Later
 Reading notifications as a second source next to SMS (bank alerts sent as RCS in Google Messages, and GPay, PhonePe, Paytm and bank-app notifications), because some banks send fewer SMS. Push notifications (FCM), own server, recurring bills, savings goals, EMIs, receipt scanning, family budget, iPhone.
 
 ## Not designed yet
-Add cash expense, new group, accounts, reports, app lock, backup, sign-in, settings, empty states, dark mode.
+Accounts, reports, app lock, settings, empty states, dark mode. (Sign-in, new group, joining, group page and settle-up are designed in the design canvas, screens 7 to 13.)
 Follow `docs/design.md` and ask the user before building these.

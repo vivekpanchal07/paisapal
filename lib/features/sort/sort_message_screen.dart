@@ -10,6 +10,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/category_grid.dart';
 import '../../domain/models.dart';
 import '../../sms/sms_parser.dart';
+import '../friends/split_bill_screen.dart' show canSplit;
 import 'sort_screen.dart' show channelLabel;
 
 /// "Which category?" for one waiting payment: design/screens/2-sort-message.png.
@@ -27,6 +28,7 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
   String? _picked;
   bool? _alwaysUse;
   bool _notDuplicate = false;
+  bool _notSettleUp = false;
   bool _notTransfer = false;
 
   /// For a refund: the payment it is for, or [_notLinked].
@@ -128,6 +130,8 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
     final isIncome = tx.type == TransactionType.income;
     final isPending = tx.status == TransactionStatus.pending;
     final position = pending.indexWhere((t) => t.id == tx.id);
+    // A friend's payment with a share for me: my share is what I sort.
+    final fromFriend = tx.source == TransactionSource.split;
 
     final body = d.smsBody;
     final channel = body == null ? null : parseSms(body).channel;
@@ -135,46 +139,58 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
       if (tx.merchant.isNotEmpty) tx.merchant,
       dayLabel(tx.occurredAt, now),
       if (channel != null) channelLabel(channel),
+      if (fromFriend && tx.note.isNotEmpty) tx.note,
     ].join(', ');
 
+    // Design 23: arrows to move between waiting payments without sorting.
+    void open(int i) => context.go('/sort/${pending[i].id}');
+    final browsing = isPending && position >= 0;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                !isPending
-                    ? 'Already sorted'
-                    : position >= 0
-                    ? '${position + 1} of ${pending.length} to sort'
-                    : 'To sort',
-                style: mukta(16, FontWeight.w600, color: AppColors.mutedText),
+        if (browsing)
+          Row(
+            children: [
+              _ArrowButton(
+                tooltip: 'Previous message',
+                icon: Icons.chevron_left,
+                onPressed: position > 0 ? () => open(position - 1) : null,
               ),
-            ),
-            if (isPending)
-              TextButton(
-                onPressed: _saving ? null : () => _askNotExpense(d),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.indigo,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  textStyle: mukta(16, FontWeight.w600),
+              Expanded(
+                child: Text(
+                  '${position + 1} of ${pending.length} to sort',
+                  textAlign: TextAlign.center,
+                  style: mukta(17, FontWeight.w700),
                 ),
-                child: Text(isIncome ? 'Not income' : 'Not an expense'),
               ),
-          ],
-        ),
+              _ArrowButton(
+                tooltip: 'Next message',
+                icon: Icons.chevron_right,
+                onPressed: position < pending.length - 1
+                    ? () => open(position + 1)
+                    : null,
+              ),
+            ],
+          )
+        else
+          Text(
+            isPending ? 'To sort' : 'Already sorted',
+            style: mukta(16, FontWeight.w600, color: AppColors.mutedText),
+          ),
         if (body != null) ...[const SizedBox(height: 8), _SmsBubble(body)],
         const SizedBox(height: 16),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
-            '${isIncome ? '+' : ''}${tx.amount.format()}',
+            fromFriend
+                ? tx.myShare.format()
+                : '${isIncome ? '+' : ''}${tx.amount.format()}',
             style: baloo(60, 800).copyWith(height: 1, letterSpacing: -1.5),
           ),
         ),
+        if (fromFriend) Text('Your share', style: mukta(17, FontWeight.w600)),
         Text(details, style: mukta(17, FontWeight.w400)),
         if (isPending) ..._questions(d),
         const SizedBox(height: 20),
@@ -195,6 +211,15 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
           )
         else
           ..._expense(d, categories),
+        // Design 23: set it aside. The sheet asks what it is, so transfers
+        // and card bills still show in Accounts (rule 4).
+        if (isPending && !fromFriend) ...[
+          const SizedBox(height: 10),
+          QuietButton(
+            label: isIncome ? 'Ignore, not income' : 'Ignore, not an expense',
+            onPressed: _saving ? null : () => _askNotExpense(d),
+          ),
+        ],
         const SizedBox(height: 16),
         Text(
           'Messages are read on this phone and never uploaded.',
@@ -210,6 +235,24 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
     final duplicate = d.possibleDuplicate;
     final partner = d.transferPartner;
     final cards = <Widget>[];
+
+    // The bank message of a settle-up recorded in the app (rule 4).
+    if (d.settleUp case final s? when !_notSettleUp) {
+      cards.add(
+        _QuestionCard(
+          question:
+              'Looks like your ${s.note.toLowerCase()}, ${s.amount.format()}. '
+              'It will not count as spending.',
+          yes: 'Yes, settle-up',
+          no: 'No',
+          onYes: () => _settle(
+            () =>
+                ref.read(transactionRepositoryProvider).linkSettleUp(_id, s.id),
+          ),
+          onNo: () => setState(() => _notSettleUp = true),
+        ),
+      );
+    }
 
     if (duplicate != null && !_notDuplicate) {
       final who = duplicate.merchant.isEmpty ? '' : ' at ${duplicate.merchant}';
@@ -289,11 +332,33 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
         ),
       ],
       const SizedBox(height: 12),
-      InkButton(
-        label: 'Save as mine',
-        onPressed: selected == null || _saving
-            ? null
-            : () => _saveExpense(d, categories),
+      // Design 2: "Split it" and "Save as mine" side by side.
+      Row(
+        children: [
+          if (canSplit(tx)) ...[
+            Expanded(
+              child: _SplitButton(
+                onPressed: selected == null || _saving
+                    ? null
+                    : () => context.go(
+                        Uri(
+                          path: '/sort/$_id/split',
+                          queryParameters: {'category': selected},
+                        ).toString(),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: InkButton(
+              label: 'Save as mine',
+              onPressed: selected == null || _saving
+                  ? null
+                  : () => _saveExpense(d, categories),
+            ),
+          ),
+        ],
       ),
     ];
   }
@@ -360,6 +425,65 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
               }),
       ),
     ];
+  }
+}
+
+/// A 48 dp white square with an arrow; faded when there is nowhere to go.
+class _ArrowButton extends StatelessWidget {
+  const _ArrowButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 28),
+      style: IconButton.styleFrom(
+        backgroundColor: AppColors.card,
+        foregroundColor: AppColors.ink,
+        disabledBackgroundColor: AppColors.card.withValues(alpha: 0.4),
+        disabledForegroundColor: AppColors.ink.withValues(alpha: 0.4),
+        fixedSize: const Size(48, 48),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Split it": Shared with Ink text, as in design 2.
+class _SplitButton extends StatelessWidget {
+  const _SplitButton({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.shared,
+        foregroundColor: AppColors.ink,
+        disabledBackgroundColor: AppColors.line,
+        disabledForegroundColor: AppColors.mutedText,
+        minimumSize: const Size(48, 56),
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(18)),
+        ),
+        textStyle: mukta(17, FontWeight.w700),
+      ),
+      child: const Text('Split it'),
+    );
   }
 }
 

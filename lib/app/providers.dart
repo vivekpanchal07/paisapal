@@ -24,7 +24,8 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
-  ref.onDispose(db.close);
+  // A restore closes it first; closing twice is then harmless.
+  ref.onDispose(() => db.close().catchError((Object _) {}));
   return db;
 });
 

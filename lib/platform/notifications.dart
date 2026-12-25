@@ -143,11 +143,10 @@ abstract final class SortNotifications {
     );
   }
 
-  /// A tap that opens the app. The notification itself and More open the
-  /// "Which category?" screen for that payment. Split opens the Split tab and
-  /// leaves the payment waiting; the split screen comes in step 5.
+  /// A tap that opens the app. The notification itself, More and Split all
+  /// open the "Which category?" screen for that payment: Split needs a
+  /// category first, then "Split it" there.
   static String _routeFor(NotificationResponse r) {
-    if (r.actionId == _split) return '/split';
     final id = r.payload;
     if (id != null && id.startsWith(_routePrefix)) {
       return id.substring(_routePrefix.length);

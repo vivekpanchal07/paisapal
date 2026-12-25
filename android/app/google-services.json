@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "673393528896",
+    "project_id": "paisapal-4c355",
+    "storage_bucket": "paisapal-4c355.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:673393528896:android:f928fc72a72adb1fce0fa5",
+        "android_client_info": {
+          "package_name": "com.paisapal.paisapal"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "673393528896-b4qa5l5q8ce27j9s16nk6a8kibcgs2bm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.paisapal.paisapal",
+            "certificate_hash": "1cd450b75a50efba4230b5aa4cd44e5b58f88249"
+          }
+        },
+        {
+          "client_id": "673393528896-bnorvn6mbagmeggpeh1255gpuvg76r0p.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAPaajgXOgqne22rNsexcb03pZ_3RRUR24"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "673393528896-bnorvn6mbagmeggpeh1255gpuvg76r0p.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

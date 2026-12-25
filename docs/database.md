@@ -37,18 +37,34 @@ Indexes: `occurred_at`, `(category_id, occurred_at)`, `status`, `reference_no`.
 
 ## Shared (Cloud Firestore, from step 5)
 ```
-users/{uid}                          name, photoUrl, upiId?
-groups/{groupId}                     name, type (group, direct), memberIds[], createdBy
-groups/{groupId}/expenses/{id}       title, amountPaise, date, paidBy, shares {uid: paise}, splitMode, createdBy, updatedAt, deleted
-groups/{groupId}/settlements/{id}    from, to, amountPaise, date, createdBy
+users/{uid}                          name, photoUrl?, upiId?, backupKey
+groups/{groupId}                     name, type (group, direct), memberIds[], createdBy, createdAt,
+                                     memberInfo {uid: {name, upiId?}},
+                                     guests {guestId: {name, email?}}, claims {guestId: uid},
+                                     lastJoinCode?, lastClaim? (which code or guest the last join or claim used; the rules check them)
+groups/{groupId}/expenses/{id}       title, amountPaise, date, paidBy, shares {personId: paise}, splitMode, createdBy, updatedAt, deleted
+groups/{groupId}/settlements/{id}    from, to, amountPaise, date, method (upi, cash), createdBy, deleted
+invites/{code}                       groupId, groupName, createdBy, createdByName, expiresAt, guestId? (friend codes only)
 ```
-- Two friends without a group use a `direct` group with two members.
+- **People.** A person in a group is a member (`uid`, signed in) or a guest (`g_…`, someone not on PaisaPal, added by name, with an optional email). `paidBy`, `shares`, `from` and `to` hold person ids, so a guest can pay and owe like anyone else.
+- **A guest joins later.** When someone signs in with a verified Google email that matches a guest's `email`, joins the group with a code and says "Yes, it's me", `claims[guestId]` is set to their `uid`. Everything recorded for the guest then counts as theirs. Old records keep the guest id; the app reads it through `claims`, so nothing has to be rewritten. (Claims are their own map so the rules can check that only the matching verified email claims a guest.)
+- **Invites.** A 6-character code, valid for 7 days. Anyone signed in can read one invite by its code (never list them) to see the group's name and join.
+- **memberInfo** keeps names and UPI ids inside the group, so only the group's members see them. Each member can change only their own entry.
+- **users/{uid}** is private to that user. `backupKey` is the key of their encrypted Drive backup (option A: restoring needs only Google sign-in).
+- **One-to-one splits.** Two friends without a group use a `direct` group. It is made with exactly one guest, the friend, and its `name` is the friend's name as the maker typed it; the app shows each side the other person's name. Its invite is a *friend code*: it carries `guestId`, and joining with it adds the friend as the second and last member and, in the same write, sets `claims[guestId]`, so no email match is needed. No guest can be added to a direct group later. On the Split tab direct groups are listed as friends, not groups.
 - Balances are calculated from expenses and settlements, never stored.
-- Security rules: only people in `memberIds` can read or write a group and what is under it. A user can write only their own `users` document. Test the rules.
+- Security rules, tested on the Firestore emulator (`firebase/`): anyone can sign up, but only people in `memberIds` can read or write a group and what is under it. Joining needs a valid, unexpired invite and adds only yourself. A guest can be claimed only by the user whose verified email matches. A user can read and write only their own `users` document. Payers and shares must be people of the group. Nothing is deleted; expenses and settlements are marked `deleted`.
 - Never store: SMS text, account digits, personal transactions, budgets.
+
+## Backup (from step 5)
+- The whole local database is copied, compressed and encrypted (AES-256-GCM) on the phone, then uploaded to the user's own Google Drive, in the app's private folder (`appDataFolder`). It never goes to Firebase.
+- Automatic once a day while the app is used, and from Settings on demand. Restore is offered after signing in on a phone with no data.
+- Without signing in: Settings can export a backup file locked with a password the user types, and import it again.
 
 ## Linking the two
 When an expense is split, the local transaction stores `shared_group_id` and `shared_expense_id`. If the shared expense changes, update the local `my_share_paise`.
+
+An expense a friend paid with a share for you becomes a local **pending** transaction (source `split`, amount 0, `my_share_paise` = your share), so you give it your own category before it counts in your budget. If the friend changes or deletes it, the local row follows. A settlement becomes a local transaction with source `settlement` and `my_share_paise` 0. A bank SMS for the same settle-up is matched to it, so it is never counted as spending (rule 4).
 
 ## Moving to our own server later
 Only the classes in `data/` that implement the repository interfaces should change. Do not let Firestore types such as `Timestamp` or `DocumentSnapshot` leave `data/`.
