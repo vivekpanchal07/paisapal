@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/widgets/app_tab_bar.dart';
+import '../features/accounts/accounts_screen.dart';
 import '../features/budgets/budgets_screen.dart';
 import '../features/budgets/edit_budget_screen.dart';
 import '../features/categories/categories_screen.dart';
@@ -22,7 +23,8 @@ import '../features/friends/new_group_screen.dart';
 import '../features/friends/settle_up_screen.dart';
 import '../features/friends/split_bill_screen.dart';
 import '../features/friends/your_details_screen.dart';
-import '../features/home/cash_expense_screen.dart';
+import '../features/payment/add_payment_screen.dart';
+import '../features/payment/all_payments_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/settings/restore_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -41,8 +43,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const PermissionsScreen(),
       ),
       GoRoute(
-        path: '/add-cash',
-        builder: (context, state) => const CashExpenseScreen(),
+        path: '/add-payment',
+        builder: (context, state) => const AddPaymentScreen(),
+      ),
+      GoRoute(
+        path: '/payments',
+        builder: (context, state) => const AllPaymentsScreen(),
+      ),
+      GoRoute(
+        path: '/accounts',
+        builder: (context, state) => const AccountsScreen(),
       ),
       GoRoute(
         path: '/settings',

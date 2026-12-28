@@ -6,6 +6,7 @@ import 'package:paisapal/domain/models.dart';
 import 'package:paisapal/domain/repositories.dart';
 
 import '../fakes.dart';
+import '../cash.dart';
 
 /// Own categories, and changing payments after they were saved.
 void main() {
@@ -62,7 +63,8 @@ void main() {
     test('counts the payments a rename would change', () async {
       final food = await named('Food');
       for (var i = 0; i < 3; i++) {
-        await transactions.addCashExpense(
+        await addCashExpense(
+          db,
           amount: Money(10000),
           categoryId: food.id,
           whatFor: 'Chai',
@@ -78,14 +80,16 @@ void main() {
     test('a cash expense can be changed and deleted', () async {
       final food = await named('Food');
       final travel = await named('Travel');
-      final tx = await transactions.addCashExpense(
+      final tx = await addCashExpense(
+        db,
         amount: Money(12000),
         categoryId: food.id,
         whatFor: 'Auto',
         occurredAt: fakeNow,
       );
-      await transactions.editCashExpense(
+      await transactions.editPayment(
         tx.id,
+        accountId: await accountId(db),
         amount: Money(15000),
         whatFor: 'Auto to station',
         occurredAt: fakeNow,
@@ -98,7 +102,7 @@ void main() {
       expect(changed.categoryName, 'Travel');
       expect(changed.merchant, 'Auto to station');
 
-      await transactions.deleteCashExpense(tx.id);
+      await transactions.deletePayment(tx.id);
       expect(await transactions.byId(tx.id), isNull);
     });
 
@@ -111,14 +115,15 @@ void main() {
       ) as SmsPending;
       final id = result.transaction.id;
       await transactions.sortInto(id, (await named('Food')).id);
-      await transactions.editCashExpense(
+      await transactions.editPayment(
         id,
+        accountId: await accountId(db),
         amount: Money(100),
         whatFor: 'x',
         occurredAt: fakeNow,
         categoryId: (await named('Bills')).id,
       );
-      await transactions.deleteCashExpense(id);
+      await transactions.deletePayment(id);
       final row = (await transactions.byId(id))!;
       expect(row.amount, Money(240000));
       expect(row.categoryName, 'Food');

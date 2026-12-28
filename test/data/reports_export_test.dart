@@ -10,6 +10,7 @@ import 'package:paisapal/domain/models.dart';
 import 'package:paisapal/domain/repositories.dart';
 
 import '../fakes.dart';
+import '../cash.dart';
 
 void main() {
   late AppDatabase db;
@@ -54,7 +55,8 @@ void main() {
 
   test('a month counts only my share, and no transfers', () async {
     await splitDinner();
-    await tx.addCashExpense(
+    await addCashExpense(
+      db,
       amount: Money(12000),
       categoryId: await cat('Travel'),
       whatFor: 'Auto',
@@ -90,7 +92,8 @@ void main() {
 
   test('the Excel file has the payments and a category sheet', () async {
     await splitDinner();
-    await tx.addCashExpense(
+    await addCashExpense(
+      db,
       amount: Money(12345),
       categoryId: await cat('Travel'),
       whatFor: 'Auto <station> & back',
@@ -144,7 +147,8 @@ void main() {
       sharedExpenseId: shared,
     );
     expect(exportType(row()), 'Expense');
-    expect(exportType(row(source: TransactionSource.manual)), 'Cash');
+    // The Account column says it was cash.
+    expect(exportType(row(source: TransactionSource.manual)), 'Expense');
     expect(exportType(row(shared: 'e1')), 'Split');
     expect(
       exportType(row(status: TransactionStatus.pending)),

@@ -103,15 +103,89 @@ class DriftAccountRepository implements AccountRepository {
   final AppDatabase _db;
 
   @override
-  Future<Account> cash() async {
-    final row =
-        await (_db.select(_db.accounts)
-              ..where((a) => a.type.equalsValue(AccountType.cash))
-              ..where((a) => a.archived.equals(false))
-              ..limit(1))
-            .getSingle();
-    return _account(row);
+  Stream<List<Account>> watchAll() =>
+      (_db.select(_db.accounts)..orderBy([
+            (a) => OrderingTerm.asc(a.archived),
+            (a) => OrderingTerm.asc(a.name.lower()),
+          ]))
+          .watch()
+          .map((rows) => rows.map(_account).toList());
+
+  static String? _digits(String? text) {
+    final clean = text?.trim() ?? '';
+    return clean.isEmpty ? null : clean;
   }
+
+  /// Another account with this name, or of this type with these digits.
+  Future<Account?> _clash(
+    String name,
+    AccountType type,
+    String? digits, {
+    String? except,
+  }) async {
+    final wanted = name.trim().toLowerCase();
+    final rows = await _db.select(_db.accounts).get();
+    final row = rows
+        .where(
+          (a) =>
+              a.id != except &&
+              (a.name.trim().toLowerCase() == wanted ||
+                  (digits != null && a.lastDigits == digits && a.type == type)),
+        )
+        .firstOrNull;
+    return row == null ? null : _account(row);
+  }
+
+  Future<Account> _byId(String id) async => _account(
+    await (_db.select(_db.accounts)..where((a) => a.id.equals(id))).getSingle(),
+  );
+
+  @override
+  Future<AccountSaved> add({
+    required String name,
+    required AccountType type,
+    String? lastDigits,
+  }) => _db.transaction(() async {
+    final digits = _digits(lastDigits);
+    if (await _clash(name, type, digits) case final clash?) {
+      return (saved: null, clash: clash);
+    }
+    final id = newId();
+    await _db
+        .into(_db.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            id: id,
+            name: name.trim(),
+            type: type,
+            lastDigits: Value(digits),
+          ),
+        );
+    return (saved: await _byId(id), clash: null);
+  });
+
+  @override
+  Future<AccountSaved> edit(
+    String id, {
+    required String name,
+    String? lastDigits,
+  }) => _db.transaction(() async {
+    final digits = _digits(lastDigits);
+    final now = await _byId(id);
+    if (await _clash(name, now.type, digits, except: id) case final clash?) {
+      return (saved: null, clash: clash);
+    }
+    await (_db.update(_db.accounts)..where((a) => a.id.equals(id))).write(
+      AccountsCompanion(name: Value(name.trim()), lastDigits: Value(digits)),
+    );
+    return (saved: await _byId(id), clash: null);
+  });
+
+  @override
+  Future<void> setArchived(String id, bool archived) =>
+      (_db.update(_db.accounts)..where((a) => a.id.equals(id))).write(
+        AccountsCompanion(archived: Value(archived)),
+      );
 }
 
 class DriftTransactionRepository implements TransactionRepository {
@@ -122,34 +196,142 @@ class DriftTransactionRepository implements TransactionRepository {
   final DateTime Function() _now;
 
   @override
-  Future<MoneyTransaction> addCashExpense({
+  Future<MoneyTransaction> addPayment({
+    required TransactionType type,
     required Money amount,
-    required String categoryId,
-    required String whatFor,
+    required String accountId,
+    String? toAccountId,
+    String? categoryId,
+    String whatFor = '',
     required DateTime occurredAt,
   }) async {
-    final cash = await DriftAccountRepository(_db).cash();
     final now = _now().toUtc();
     final id = newId();
     await _db
         .into(_db.transactions)
         .insert(
-          TransactionsCompanion.insert(
-            id: id,
-            type: TransactionType.expense,
-            status: TransactionStatus.sorted,
-            accountId: Value(cash.id),
-            amountPaise: amount.paise,
-            mySharePaise: amount.paise,
-            categoryId: Value(categoryId),
-            merchant: Value(whatFor.trim()),
-            occurredAt: occurredAt.toUtc(),
-            source: TransactionSource.manual,
-            createdAt: now,
-            updatedAt: now,
+          (await _byHand(
+            type: type,
+            amount: amount,
+            accountId: accountId,
+            toAccountId: toAccountId,
+            categoryId: categoryId,
+            whatFor: whatFor,
+            occurredAt: occurredAt,
+          )).copyWith(
+            id: Value(id),
+            type: Value(type),
+            status: const Value(TransactionStatus.sorted),
+            source: const Value(TransactionSource.manual),
+            createdAt: Value(now),
+            updatedAt: Value(now),
           ),
         );
     return (await byId(id))!;
+  }
+
+  @override
+  Future<MoneyTransaction?> alreadySaved({
+    required TransactionType type,
+    required Money amount,
+    required String accountId,
+    String? toAccountId,
+    required DateTime occurredAt,
+  }) async {
+    final cash = (await _cashAccounts()).contains(accountId);
+    final transfer = type == TransactionType.transfer;
+    bool fits(MoneyTransaction p) => transfer
+        ? (p.accountId == null || p.accountId == accountId) &&
+              (p.toAccountId == null || p.toAccountId == toAccountId)
+        : cash || p.accountId == null || p.accountId == accountId;
+    final near = await _sameAmountNear(
+      amount,
+      occurredAt.toUtc(),
+      type: type,
+      sources: const [TransactionSource.sms, TransactionSource.split],
+      statuses: const [TransactionStatus.sorted],
+    );
+    return near.where(fits).firstOrNull;
+  }
+
+  static const _sameDayOrSo = Duration(days: 1);
+
+  /// Payments of the same type and amount within a day of [at], nearest
+  /// first. Refunds are left out.
+  Future<List<MoneyTransaction>> _sameAmountNear(
+    Money amount,
+    DateTime at, {
+    required TransactionType type,
+    required List<TransactionSource> sources,
+    required List<TransactionStatus> statuses,
+  }) async {
+    if (amount.isZero) return const [];
+    final t = _db.transactions;
+    final rows =
+        await (_withCategory()
+              ..where(t.type.equalsValue(type))
+              ..where(t.amountPaise.equals(amount.paise))
+              ..where(t.source.isInValues(sources))
+              ..where(t.status.isInValues(statuses))
+              ..where(t.refundOfId.isNull())
+              ..where(
+                t.occurredAt.isBetweenValues(
+                  at.subtract(_sameDayOrSo),
+                  at.add(_sameDayOrSo),
+                ),
+              ))
+            .get();
+    Duration apart(MoneyTransaction p) => p.occurredAt.difference(at).abs();
+    return rows.map(_fromJoin).toList()
+      ..sort((a, b) => apart(a).compareTo(apart(b)));
+  }
+
+  Future<Set<String>> _cashAccounts() async => {
+    for (final a in await (_db.select(
+      _db.accounts,
+    )..where((a) => a.type.equalsValue(AccountType.cash))).get())
+      a.id,
+  };
+
+  /// The columns the user fills in, checked for the kind of payment.
+  Future<TransactionsCompanion> _byHand({
+    required TransactionType type,
+    required Money amount,
+    required String accountId,
+    required String? toAccountId,
+    required String? categoryId,
+    required String whatFor,
+    required DateTime occurredAt,
+  }) async {
+    final expense = type == TransactionType.expense;
+    final transfer = type == TransactionType.transfer;
+    if (amount.paise <= 0) throw ArgumentError('No amount');
+    if (expense && categoryId == null) throw ArgumentError('No category');
+    if (transfer && (toAccountId == null || toAccountId == accountId)) {
+      throw ArgumentError('A transfer needs two accounts');
+    }
+    final toCard =
+        transfer &&
+        (await (_db.select(
+              _db.accounts,
+            )..where((a) => a.id.equals(toAccountId!))).getSingle()).type ==
+            AccountType.card;
+    return TransactionsCompanion(
+      amountPaise: Value(amount.paise),
+      mySharePaise: Value(expense ? amount.paise : 0),
+      accountId: Value(accountId),
+      toAccountId: Value(transfer ? toAccountId : null),
+      categoryId: Value(expense ? categoryId : null),
+      merchant: Value(transfer ? '' : whatFor.trim()),
+      note: Value(
+        transfer
+            ? toCard
+                  ? 'Card bill'
+                  : 'Transfer'
+            : '',
+      ),
+      occurredAt: Value(occurredAt.toUtc()),
+    );
   }
 
   @override
@@ -323,6 +505,7 @@ class DriftTransactionRepository implements TransactionRepository {
   /// certain, so the user is asked.
   Future<MoneyTransaction?> _possibleDuplicate(MoneyTransaction tx) async {
     if (tx.type == TransactionType.transfer) return null;
+    if (tx.source == TransactionSource.split) return _paymentOfBill(tx);
     final t = _db.transactions;
     final query = _withCategory()
       ..where(t.id.equals(tx.id).not())
@@ -342,10 +525,110 @@ class DriftTransactionRepository implements TransactionRepository {
       query.where(t.accountId.isNull() | t.accountId.equals(tx.accountId!));
     }
     final row = await query.getSingleOrNull();
-    return row == null ? null : _fromJoin(row);
+    if (row != null) return _fromJoin(row);
+    return await _billOfPayment(tx) ?? await _addedByHand(tx);
+  }
+
+  static const _notSetAside = [
+    TransactionStatus.pending,
+    TransactionStatus.sorted,
+  ];
+
+  /// The payment behind a bill I paid and added in a group without picking
+  /// one: a bank SMS, or one I typed in, that is not split yet.
+  Future<MoneyTransaction?> _paymentOfBill(MoneyTransaction bill) async {
+    final near = await _sameAmountNear(
+      // Zero when a friend paid, which finds nothing.
+      bill.amount,
+      bill.occurredAt,
+      type: TransactionType.expense,
+      sources: const [TransactionSource.sms, TransactionSource.manual],
+      statuses: _notSetAside,
+    );
+    return near.where((p) => !p.isSharedWithFriends).firstOrNull;
+  }
+
+  /// The other way round: the group bill this bank SMS is the payment of.
+  Future<MoneyTransaction?> _billOfPayment(MoneyTransaction sms) async {
+    if (sms.type != TransactionType.expense || sms.isSharedWithFriends) {
+      return null;
+    }
+    final near = await _sameAmountNear(
+      sms.amount,
+      sms.occurredAt,
+      type: TransactionType.expense,
+      sources: const [TransactionSource.split],
+      statuses: _notSetAside,
+    );
+    return near.where((b) => b.isSharedWithFriends).firstOrNull;
   }
 
   static const _sameMoment = Duration(minutes: 10);
+
+  /// A payment I typed in that this bank SMS may be about: the same amount
+  /// and direction within a day (a typed-in day has no exact time). The
+  /// account must fit too. Cash fits any, as it is what the form starts with.
+  Future<MoneyTransaction?> _addedByHand(MoneyTransaction tx) async {
+    if (tx.source != TransactionSource.sms) return null;
+    final t = _db.transactions;
+    final rows =
+        await (_withCategory()
+              ..where(t.source.equalsValue(TransactionSource.manual))
+              ..where(t.status.equalsValue(TransactionStatus.sorted))
+              ..where(t.amountPaise.equals(tx.amount.paise))
+              ..where(
+                t.type.equalsValue(tx.type) |
+                    t.type.equalsValue(TransactionType.transfer),
+              )
+              ..where(
+                t.occurredAt.isBetweenValues(
+                  tx.occurredAt.subtract(_sameDayOrSo),
+                  tx.occurredAt.add(_sameDayOrSo),
+                ),
+              ))
+            .get();
+    if (rows.isEmpty) return null;
+    final cash = await _cashAccounts();
+
+    final fits = <({MoneyTransaction tx, bool sameAccount})>[];
+    for (final row in rows) {
+      final p = _fromJoin(row);
+      final linkedSms = row.readTable(t).smsId;
+      final transfer = p.type == TransactionType.transfer;
+      final account = transfer && tx.type == TransactionType.income
+          ? p.toAccountId
+          : p.accountId;
+      final same = tx.accountId != null && account == tx.accountId;
+      final accountFits =
+          same ||
+          tx.accountId == null ||
+          account == null ||
+          (!transfer && cash.contains(account));
+      // One message each, but a transfer has two: money out and money in.
+      final free =
+          linkedSms == null ||
+          (transfer && await _smsDirection(linkedSms) != tx.type);
+      if (accountFits && free) fits.add((tx: p, sameAccount: same));
+    }
+    Duration apart(MoneyTransaction p) =>
+        p.occurredAt.difference(tx.occurredAt).abs();
+    fits.sort(
+      (a, b) => a.sameAccount != b.sameAccount
+          ? (a.sameAccount ? -1 : 1)
+          : apart(a.tx).compareTo(apart(b.tx)),
+    );
+    return fits.firstOrNull?.tx;
+  }
+
+  Future<TransactionType?> _smsDirection(String smsId) async {
+    final row = await (_db.select(
+      _db.smsMessages,
+    )..where((s) => s.id.equals(smsId))).getSingleOrNull();
+    if (row == null) return null;
+    return parseSms(row.body).kind == SmsKind.debit
+        ? TransactionType.expense
+        : TransactionType.income;
+  }
 
   /// The other half of a transfer between own accounts or a card bill: the
   /// same amount going the other way, in another of the user's accounts.
@@ -420,7 +703,9 @@ class DriftTransactionRepository implements TransactionRepository {
         await (_db.select(_db.accounts)
               ..where((a) => a.lastDigits.equals(digits))
               ..where((a) => a.type.equalsValue(type))
-              ..where((a) => a.archived.equals(false))
+              // An archived one still takes its own messages, so it does not
+              // come back as a new account.
+              ..orderBy([(a) => OrderingTerm.asc(a.archived)])
               ..limit(1))
             .getSingleOrNull();
     if (existing != null) return existing.id;
@@ -453,30 +738,35 @@ class DriftTransactionRepository implements TransactionRepository {
   }
 
   @override
-  Future<void> editCashExpense(
+  Future<void> editPayment(
     String id, {
     required Money amount,
-    required String whatFor,
+    required String accountId,
+    String? toAccountId,
+    String? categoryId,
+    String whatFor = '',
     required DateTime occurredAt,
-    required String categoryId,
   }) async {
-    await (_db.update(_db.transactions)
-          ..where((t) => t.id.equals(id))
-          ..where((t) => t.source.equalsValue(TransactionSource.manual)))
-        .write(
-          TransactionsCompanion(
-            amountPaise: Value(amount.paise),
-            mySharePaise: Value(amount.paise),
-            merchant: Value(whatFor.trim()),
-            occurredAt: Value(occurredAt.toUtc()),
-            categoryId: Value(categoryId),
-            updatedAt: Value(_now().toUtc()),
-          ),
-        );
+    final tx = await byId(id);
+    if (tx == null || tx.source != TransactionSource.manual) return;
+    // A bill's amount and my share of it are changed in the group.
+    if (tx.isSharedWithFriends) return;
+    await _write(
+      id,
+      await _byHand(
+        type: tx.type,
+        amount: amount,
+        accountId: accountId,
+        toAccountId: toAccountId,
+        categoryId: categoryId,
+        whatFor: whatFor,
+        occurredAt: occurredAt,
+      ),
+    );
   }
 
   @override
-  Future<void> deleteCashExpense(String id) async {
+  Future<void> deletePayment(String id) async {
     await (_db.delete(_db.transactions)
           ..where((t) => t.id.equals(id))
           ..where((t) => t.source.equalsValue(TransactionSource.manual)))
@@ -575,13 +865,89 @@ class DriftTransactionRepository implements TransactionRepository {
   }
 
   @override
-  Future<void> markDuplicate(String transactionId) => _write(
-    transactionId,
-    const TransactionsCompanion(
-      status: Value(TransactionStatus.ignored),
-      note: Value('Same payment as another message'),
-    ),
-  );
+  Future<void> markDuplicate(String transactionId) => _db.transaction(() async {
+    final tx = await byId(transactionId);
+    final earlier = tx == null ? null : await _possibleDuplicate(tx);
+    if (tx != null && earlier != null) {
+      if (tx.source == TransactionSource.split) return _joinBill(earlier, tx);
+      if (earlier.source == TransactionSource.split) {
+        return _joinBill(tx, earlier);
+      }
+    }
+    if (tx != null && earlier?.source == TransactionSource.manual) {
+      return _linkToTypedIn(tx, earlier!);
+    }
+    await _write(
+      transactionId,
+      const TransactionsCompanion(
+        status: Value(TransactionStatus.ignored),
+        note: Value('Same payment as another message'),
+      ),
+    );
+  });
+
+  /// [payment] becomes the one [bill] was split from, as if it had been
+  /// picked when the bill was added. The bill's own row is set aside.
+  Future<void> _joinBill(
+    MoneyTransaction payment,
+    MoneyTransaction bill,
+  ) async {
+    final sorted = payment.status == TransactionStatus.sorted;
+    await _write(
+      payment.id,
+      TransactionsCompanion(
+        status: Value(sorted ? payment.status : bill.status),
+        categoryId: Value(sorted ? payment.categoryId : bill.categoryId),
+        mySharePaise: Value(bill.myShare.paise),
+        sharedGroupId: Value(bill.sharedGroupId),
+        sharedExpenseId: Value(bill.sharedExpenseId),
+      ),
+    );
+    await _write(
+      bill.id,
+      const TransactionsCompanion(
+        status: Value(TransactionStatus.ignored),
+        note: Value('Same payment as another one'),
+        sharedGroupId: Value(null),
+        sharedExpenseId: Value(null),
+      ),
+    );
+  }
+
+  /// The payment I typed in now has the bank's message, its reference number
+  /// (so another message about it is recognised) and its account.
+  Future<void> _linkToTypedIn(
+    MoneyTransaction sms,
+    MoneyTransaction mine,
+  ) async {
+    Future<TransactionRow> row(String id) => (_db.select(
+      _db.transactions,
+    )..where((t) => t.id.equals(id))).getSingle();
+    final smsRow = await row(sms.id);
+    // The second message of a transfer stays with its own row.
+    final first = (await row(mine.id)).smsId == null;
+    await _write(
+      mine.id,
+      TransactionsCompanion(
+        smsId: first ? Value(smsRow.smsId) : const Value.absent(),
+        referenceNo: mine.referenceNo == null
+            ? Value(sms.referenceNo)
+            : const Value.absent(),
+        accountId:
+            mine.type == TransactionType.transfer || sms.accountId == null
+            ? const Value.absent()
+            : Value(sms.accountId),
+      ),
+    );
+    await _write(
+      sms.id,
+      TransactionsCompanion(
+        status: const Value(TransactionStatus.ignored),
+        note: const Value('Same payment as one you added'),
+        smsId: first ? const Value(null) : const Value.absent(),
+      ),
+    );
+  }
 
   @override
   Future<void> linkRefund(String refundId, String originalId) async {
@@ -641,7 +1007,11 @@ class DriftTransactionRepository implements TransactionRepository {
     final suggestion = tx.type == TransactionType.expense
         ? await _suggestionFor(tx.merchant)
         : (null, false);
-    final partner = pending ? await _transferPartner(tx, hint) : null;
+    final duplicate = pending ? await _possibleDuplicate(tx) : null;
+    // A transfer I typed in already covers both messages.
+    final partner = pending && duplicate?.type != TransactionType.transfer
+        ? await _transferPartner(tx, hint)
+        : null;
 
     return SortDetails(
       transaction: tx,
@@ -649,7 +1019,7 @@ class DriftTransactionRepository implements TransactionRepository {
       hint: hint,
       suggested: suggestion.$1,
       fromRule: suggestion.$2,
-      possibleDuplicate: pending ? await _possibleDuplicate(tx) : null,
+      possibleDuplicate: duplicate,
       transferPartner: partner,
       accountName: await _accountName(tx.accountId),
       partnerAccountName: await _accountName(partner?.accountId),
@@ -730,8 +1100,8 @@ class DriftTransactionRepository implements TransactionRepository {
       if (existing != null && existing.status != TransactionStatus.ignored) {
         await _write(
           existing.id,
-          // My own SMS payment counts as mine again once the split is gone.
-          existing.source == TransactionSource.sms
+          // My own payment counts as mine again once the split is gone.
+          existing.source != TransactionSource.split
               ? TransactionsCompanion(
                   mySharePaise: Value(existing.amountPaise),
                   sharedGroupId: const Value(null),
@@ -746,13 +1116,22 @@ class DriftTransactionRepository implements TransactionRepository {
     }
 
     if (existing != null) {
+      // The bank's amount stays; any other follows the bill.
+      final amount = switch (existing.source) {
+        TransactionSource.split => iPaid ? e.amount.paise : 0,
+        TransactionSource.manual when iPaid && existing.smsId == null =>
+          e.amount.paise,
+        _ => existing.amountPaise,
+      };
       if (existing.mySharePaise != mine ||
+          existing.amountPaise != amount ||
           existing.merchant != e.title ||
           (existing.status == TransactionStatus.ignored &&
               existing.source != TransactionSource.sms)) {
         await _write(
           existing.id,
           TransactionsCompanion(
+            amountPaise: Value(amount),
             mySharePaise: Value(mine),
             merchant: Value(e.title),
             status: existing.status == TransactionStatus.ignored
@@ -767,11 +1146,12 @@ class DriftTransactionRepository implements TransactionRepository {
     // New to this phone: a friend's payment with a share for me, or one I
     // added in a group without a bank message. It waits for a category.
     final now = _now().toUtc();
+    final id = newId();
     await _db
         .into(_db.transactions)
         .insert(
           TransactionsCompanion.insert(
-            id: newId(),
+            id: id,
             type: TransactionType.expense,
             status: mine == 0
                 ? TransactionStatus.sorted
@@ -788,6 +1168,15 @@ class DriftTransactionRepository implements TransactionRepository {
             updatedAt: now,
           ),
         );
+    if (mine != 0 || !iPaid) return;
+    // A bill all for others has nothing to sort, unless its payment is here
+    // and counts as mine. Then it waits, so Sort can ask.
+    if (await _paymentOfBill((await byId(id))!) != null) {
+      await _write(
+        id,
+        const TransactionsCompanion(status: Value(TransactionStatus.pending)),
+      );
+    }
   }
 
   @override
@@ -967,15 +1356,15 @@ class DriftTransactionRepository implements TransactionRepository {
   }
 
   @override
-  Stream<List<MoneyTransaction>> watchRecent({int limit = 20}) {
+  Stream<List<MoneyTransaction>> watchRecent({int? limit = 20}) {
     final t = _db.transactions;
     final query = _withCategory()
       ..where(t.status.equalsValue(TransactionStatus.sorted))
       ..orderBy([
         OrderingTerm.desc(t.occurredAt),
         OrderingTerm.desc(t.createdAt),
-      ])
-      ..limit(limit);
+      ]);
+    if (limit != null) query.limit(limit);
     return query.watch().map((rows) => rows.map(_fromJoin).toList());
   }
 

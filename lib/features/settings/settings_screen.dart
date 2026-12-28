@@ -363,6 +363,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 18),
+            Text('Accounts', style: baloo(20, 700)),
+            const SizedBox(height: 8),
+            AppCard(
+              child: InkWell(
+                onTap: () => context.push('/accounts'),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Add, rename or archive accounts',
+                          style: mukta(16, FontWeight.w400),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right,
+                        color: AppColors.mutedText,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
             Text('Categories', style: baloo(20, 700)),
             const SizedBox(height: 8),
             AppCard(

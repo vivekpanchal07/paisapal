@@ -12,11 +12,12 @@
 - Drop duplicates: same reference number, or same amount, account and direction within a few minutes. When unsure, ask instead of dropping.
 
 ### Personal money
-- Accounts: bank, cash, credit card, wallet.
-- Expense, income and transfer. Quick manual entry for cash.
+- **Accounts** (Settings › Accounts, design 42): bank, cash, credit card, wallet. Banks and cards also appear by themselves from SMS. Add, rename and archive; a name is used once, and so are the last digits within a type. An archived account is not offered and leaves the budget page, but keeps its old payments and still takes its own SMS. The last active account cannot be archived.
+- **Add payment** (Home, design 43): an expense, money in or a transfer, with its account. Only an expense is spending. A transfer to a credit card is a card bill.
+- **"Same payment?"** When a bank SMS has the same amount and direction as a payment typed in within a day, and the account fits (or it was left on Cash), the app asks. Yes keeps the typed payment with its category, gives it the bank's account, and counts it once. A typed transfer covers both of its messages. It also asks the other way round: typing in a payment that a sorted bank SMS or a group bill already covers asks before adding a second one. A bill I paid and added in a group without picking its payment is matched too, with a bank SMS or a typed payment of the same amount within a day: the payment is kept and becomes the bill's, so only my share counts.
 - Default categories: Food, Groceries, Travel, Shopping, Bills, Fun. The user can add, rename and archive any of them, including the starting six (Settings › Categories, design 31), and add one from the "+ New" tile in any category grid. Renaming says how many payments it changes; archiving keeps old payments as they are.
-- Tap a payment in Recent or Recently sorted to change it. A payment from SMS (design 29): category, a note, Split it, or Ignore; its amount stays as the bank sent it. A cash expense (design 30): amount, what for, date and category, or delete it.
-- Search, and filter by date, category and account.
+- Tap a payment in Recent or Recently sorted to change it. A payment from SMS (design 29): category, a note, Split it, or Ignore; its amount stays as the bank sent it. A payment typed in (designs 30 and 43): amount, account, what for, date and category, or delete it.
+- **All payments** (Home › See all payments, designs 44 and 45). Home shows the five newest. The list shows every sorted payment by day, with a search over the shop and my note, and filters by date, category and account. A transfer is found under both its accounts. The top line counts the payments shown and adds up my spending in them. Payments still waiting are on the Sort tab only.
 
 ### Budgets
 - One monthly total, plus an optional limit per category. Calendar month.
@@ -67,5 +68,5 @@
 Reading notifications as a second source next to SMS (bank alerts sent as RCS in Google Messages, and GPay, PhonePe, Paytm and bank-app notifications), because some banks send fewer SMS. Push notifications (FCM), own server, recurring bills, savings goals, EMIs, receipt scanning, family budget, iPhone.
 
 ## Not designed yet
-Accounts, reports, app lock, settings, empty states, dark mode. (Sign-in, new group, joining, group page and settle-up are designed in the design canvas, screens 7 to 13.)
+Reports, app lock, settings, empty states, dark mode. (Sign-in, new group, joining, group page and settle-up are designed in the design canvas, screens 7 to 13.)
 Follow `docs/design.md` and ask the user before building these.

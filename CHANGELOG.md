@@ -1,5 +1,12 @@
 # What's new
 
+## 1.3.0 (not released yet)
+
+- Settings › Accounts: add, rename and archive banks, cards, wallets and cash.
+- Add payment on Home takes an expense, money in or a transfer, from any account. It replaces Add cash expense.
+- See all payments on Home: search by shop or note, and filter by date, category or account.
+- When a bank SMS arrives for a payment you already added, PaisaPal asks "Same payment?" so it counts once. It also asks when you type in a payment that is already here, and when a bill you added in a group matches a payment.
+
 ## 1.2.0 (not released yet)
 
 - Find a friend by their Google email. If they use PaisaPal they get a request in the app; if not, add them by name and the request waits until they sign in.

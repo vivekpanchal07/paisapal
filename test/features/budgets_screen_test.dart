@@ -9,6 +9,7 @@ import 'package:paisapal/features/budgets/edit_budget_screen.dart';
 
 import '../app/app_test.dart' show pumpApp;
 import '../fakes.dart';
+import '../cash.dart';
 
 // Live queries (watch…) are never awaited in these tests: under the test
 // clock they wait for a timer that never runs. Only plain reads are used.
@@ -27,7 +28,8 @@ void main() {
       ).active()).firstWhere((c) => c.name == name).id;
 
   Future<void> spend(AppDatabase db, int rupees, String category) async {
-    await DriftTransactionRepository(db, clock: () => fakeNow).addCashExpense(
+    await addCashExpense(
+      db,
       amount: Money.rupees(rupees),
       categoryId: await cat(db, category),
       whatFor: '',

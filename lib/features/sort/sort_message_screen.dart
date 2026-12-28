@@ -234,6 +234,7 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
   List<Widget> _questions(SortDetails d) {
     final tx = d.transaction;
     final duplicate = d.possibleDuplicate;
+    final now = ref.read(clockProvider)();
     final partner = d.transferPartner;
     final cards = <Widget>[];
 
@@ -263,9 +264,17 @@ class _SortMessageScreenState extends ConsumerState<SortMessageScreen> {
           .abs();
       cards.add(
         _QuestionCard(
-          question:
-              'Same payment as ${duplicate.amount.format()}$who, '
-              '${minutes == 0 ? 'at the same time' : '$minutes min apart'}?',
+          question: duplicate.source != TransactionSource.sms
+              ? 'Same payment as the ${duplicate.amount.format()} you added'
+                    '${duplicate.merchant.isEmpty ? '' : ' for ${duplicate.merchant}'}'
+                    ', ${dayLabel(duplicate.occurredAt, now)}? '
+                    'Then it counts once.'
+              : tx.source == TransactionSource.split
+              ? 'Same payment as ${duplicate.amount.format()}$who, '
+                    '${dayLabel(duplicate.occurredAt, now)}? '
+                    'Then it counts once.'
+              : 'Same payment as ${duplicate.amount.format()}$who, '
+                    '${minutes == 0 ? 'at the same time' : '$minutes min apart'}?',
           yes: 'Same payment',
           no: 'Different',
           onYes: () => _settle(

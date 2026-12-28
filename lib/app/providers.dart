@@ -89,6 +89,15 @@ final categoryRepositoryProvider = Provider<CategoryRepository>(
   (ref) => DriftCategoryRepository(ref.watch(databaseProvider)),
 );
 
+final accountRepositoryProvider = Provider<AccountRepository>(
+  (ref) => DriftAccountRepository(ref.watch(databaseProvider)),
+);
+
+/// Every account, active ones first.
+final accountsProvider = StreamProvider<List<Account>>(
+  (ref) => ref.watch(accountRepositoryProvider).watchAll(),
+);
+
 final transactionRepositoryProvider = Provider<TransactionRepository>(
   (ref) => DriftTransactionRepository(
     ref.watch(databaseProvider),
@@ -98,6 +107,11 @@ final transactionRepositoryProvider = Provider<TransactionRepository>(
 
 final categoriesProvider = StreamProvider<List<Category>>(
   (ref) => ref.watch(categoryRepositoryProvider).watchActive(),
+);
+
+/// Archived ones too, for Settings and for finding old payments.
+final allCategoriesProvider = StreamProvider<List<Category>>(
+  (ref) => ref.watch(categoryRepositoryProvider).watchAll(),
 );
 
 /// Makes the Excel file of design 36 for a date range (local days).
@@ -146,6 +160,11 @@ final pendingProvider = StreamProvider<List<MoneyTransaction>>(
 
 final recentProvider = StreamProvider<List<MoneyTransaction>>(
   (ref) => ref.watch(transactionRepositoryProvider).watchRecent(),
+);
+
+/// Every sorted payment, for All payments (design 45). Let go when it closes.
+final allPaymentsProvider = StreamProvider.autoDispose<List<MoneyTransaction>>(
+  (ref) => ref.watch(transactionRepositoryProvider).watchRecent(limit: null),
 );
 
 final transactionProvider = StreamProvider.family<MoneyTransaction?, String>(

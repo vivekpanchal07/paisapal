@@ -7,6 +7,8 @@ import 'package:paisapal/data/drift_repositories.dart';
 import 'package:paisapal/domain/models.dart';
 import 'package:paisapal/domain/repositories.dart';
 
+import '../cash.dart';
+
 /// Step 3: duplicates, "Not an expense", transfers, card bills, merchant
 /// rules and refunds.
 void main() {
@@ -230,7 +232,8 @@ void main() {
 
     test('offers the payment and takes it off the category', () async {
       final shopping = await categoryId('Shopping');
-      final bought = await txs.addCashExpense(
+      final bought = await addCashExpense(
+        db,
         amount: Money.rupees(499),
         categoryId: shopping,
         whatFor: 'Flipkart',
@@ -253,7 +256,8 @@ void main() {
 
     test('a split payment gives back only my part', () async {
       final food = await categoryId('Food');
-      final dinner = await txs.addCashExpense(
+      final dinner = await addCashExpense(
+        db,
         amount: Money.rupees(1200),
         categoryId: food,
         whatFor: 'Movie night',
@@ -273,7 +277,8 @@ void main() {
 
     test('never gives back more than the payment', () async {
       final food = await categoryId('Food');
-      final small = await txs.addCashExpense(
+      final small = await addCashExpense(
+        db,
         amount: Money.rupees(100),
         categoryId: food,
         whatFor: 'Snack',

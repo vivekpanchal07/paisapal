@@ -8,6 +8,8 @@ import 'package:paisapal/domain/categories.dart';
 import 'package:paisapal/domain/models.dart';
 import 'package:paisapal/domain/repositories.dart';
 
+import '../cash.dart';
+
 const _spiceCourt =
     'Rs 2,400.00 debited from A/c XX4821 to SPICE COURT via UPI on 22-12-26. '
     'Ref 634512345678.';
@@ -55,8 +57,8 @@ void main() {
     'starts with the six default categories in order and a Cash account',
     () async {
       expect((await categories.active()).map((c) => c.name), defaultCategories);
-      final cash = await DriftAccountRepository(db).cash();
-      expect(cash.type, AccountType.cash);
+      final accounts = await DriftAccountRepository(db).watchAll().first;
+      expect(accounts.single.type, AccountType.cash);
     },
   );
 
@@ -134,7 +136,8 @@ void main() {
       expect(await txs.watchSpentInMonth(dec23).first, Money.zero);
 
       await txs.sortInto(pending.id, food);
-      await txs.addCashExpense(
+      await addCashExpense(
+        db,
         amount: Money.rupees(200),
         categoryId: await categoryId('Travel'),
         whatFor: 'Metro card recharge',
@@ -146,13 +149,15 @@ void main() {
 
     test('leaves out other months', () async {
       final travel = await categoryId('Travel');
-      await txs.addCashExpense(
+      await addCashExpense(
+        db,
         amount: Money.rupees(100),
         categoryId: travel,
         whatFor: '',
         occurredAt: DateTime(2026, 11, 30, 23, 30),
       );
-      await txs.addCashExpense(
+      await addCashExpense(
+        db,
         amount: Money.rupees(50),
         categoryId: travel,
         whatFor: '',
@@ -167,7 +172,8 @@ void main() {
       addTearDown(sub.cancel);
       await pumpEventQueue();
 
-      await txs.addCashExpense(
+      await addCashExpense(
+        db,
         amount: Money.rupees(80),
         categoryId: await categoryId('Food'),
         whatFor: 'Chai',
@@ -179,7 +185,8 @@ void main() {
   });
 
   test('a cash expense is sorted, on Cash, with its category', () async {
-    final tx = await txs.addCashExpense(
+    final tx = await addCashExpense(
+      db,
       amount: const Money(4550),
       categoryId: await categoryId('Food'),
       whatFor: '  Chai and samosa ',
@@ -189,20 +196,22 @@ void main() {
     expect(tx.source, TransactionSource.manual);
     expect(tx.categoryName, 'Food');
     expect(tx.merchant, 'Chai and samosa');
-    expect(tx.accountId, (await DriftAccountRepository(db).cash()).id);
+    expect(tx.accountId, await accountId(db));
     expect((await txs.watchRecent().first).single.id, tx.id);
   });
 
   test('recent shows sorted rows only, newest first', () async {
     final food = await categoryId('Food');
     await sms(_spiceCourt);
-    await txs.addCashExpense(
+    await addCashExpense(
+      db,
       amount: Money.rupees(10),
       categoryId: food,
       whatFor: 'old',
       occurredAt: DateTime(2026, 12, 20),
     );
-    await txs.addCashExpense(
+    await addCashExpense(
+      db,
       amount: Money.rupees(20),
       categoryId: food,
       whatFor: 'new',

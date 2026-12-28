@@ -39,7 +39,6 @@ String exportType(MoneyTransaction tx) => switch (tx) {
   MoneyTransaction(type: TransactionType.income) => 'Money in',
   MoneyTransaction(source: TransactionSource.split) => 'Friend paid',
   MoneyTransaction(isSharedWithFriends: true) => 'Split',
-  MoneyTransaction(source: TransactionSource.manual) => 'Cash',
   _ => 'Expense',
 };
 

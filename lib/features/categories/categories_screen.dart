@@ -10,17 +10,13 @@ import '../../core/widgets/form_parts.dart';
 import '../../domain/models.dart';
 import 'category_sheet.dart';
 
-final _allCategoriesProvider = StreamProvider<List<Category>>(
-  (ref) => ref.watch(categoryRepositoryProvider).watchAll(),
-);
-
 /// Design 31: add, rename and archive categories. Opened from Settings.
 class CategoriesScreen extends ConsumerWidget {
   const CategoriesScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final all = ref.watch(_allCategoriesProvider).value ?? const <Category>[];
+    final all = ref.watch(allCategoriesProvider).value ?? const <Category>[];
     final active = [
       for (final c in all)
         if (!c.archived) c,

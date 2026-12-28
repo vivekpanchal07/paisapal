@@ -9,6 +9,7 @@ import 'package:paisapal/domain/models.dart';
 import 'package:paisapal/domain/repositories.dart';
 
 import '../fakes.dart';
+import '../cash.dart';
 
 const _cosmos =
     'Your A/c X1234 is debited by INR. 80.00 on 23/12/26 for '
@@ -228,7 +229,8 @@ void main() {
     final shopping = (await DriftCategoryRepository(
       db,
     ).active()).firstWhere((c) => c.name == 'Shopping');
-    await repo.addCashExpense(
+    await addCashExpense(
+      db,
       amount: const Money(49900),
       categoryId: shopping.id,
       whatFor: 'Flipkart',

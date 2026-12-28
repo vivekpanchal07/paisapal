@@ -6,6 +6,7 @@ import 'package:paisapal/data/drift_repositories.dart';
 
 import '../app/app_test.dart' show pumpApp;
 import '../fakes.dart';
+import '../cash.dart';
 
 void main() {
   // The in-memory database runs synchronously, so it is called directly here.
@@ -24,7 +25,8 @@ void main() {
     DateTime? at,
   }) async {
     final id = await categoryId(db, category);
-    await DriftTransactionRepository(db, clock: () => fakeNow).addCashExpense(
+    await addCashExpense(
+      db,
       amount: amount,
       categoryId: id,
       whatFor: whatFor,
@@ -93,20 +95,32 @@ void main() {
     expect(find.text('₹0'), findsOneWidget);
   });
 
-  testWidgets('Add cash expense saves and shows on Home', (tester) async {
+  testWidgets('Add payment saves a cash expense and shows on Home', (
+    tester,
+  ) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Add cash expense'));
+    await tester.tap(find.text('Add payment'));
     await tester.pumpAndSettle();
-    expect(find.text('Cash expense'), findsOneWidget);
-
-    final save = find.widgetWithText(FilledButton, 'Save');
-    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    expect(find.text('Paid from'), findsOneWidget);
+    expect(find.text('Cash'), findsOneWidget);
+    expect(find.text('Today, 23 Dec'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, '45.50');
     await tester.enterText(find.byType(TextField).at(1), 'Chai');
+    // The list builds what is below only when it is scrolled to.
+    final list = find.byType(Scrollable).first;
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.scrollUntilVisible(save, 200, scrollable: list);
+    // No category yet.
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.scrollUntilVisible(find.text('Food'), -200, scrollable: list);
+    await tester.ensureVisible(find.text('Food'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Food'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(save, 200, scrollable: list);
     await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
     await tester.tap(save);
     await tester.pumpAndSettle();
 
@@ -119,7 +133,7 @@ void main() {
   testWidgets('the amount field refuses more than two decimal places', (
     tester,
   ) async {
-    await pumpApp(tester, start: '/add-cash');
+    await pumpApp(tester, start: '/add-payment');
     await tester.enterText(find.byType(TextField).first, '10.5');
     await tester.enterText(find.byType(TextField).first, '10.555');
     final field = tester.widget<TextField>(find.byType(TextField).first);
@@ -137,7 +151,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('Add cash expense'));
+    await tester.tap(find.text('Add payment'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

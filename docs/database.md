@@ -31,7 +31,12 @@ A month with no budgets copies the most recent earlier month's limits the first 
 | A friend paid, my share is ₹600 (source = split, no account) | 0 | 60000 |
 | Friend pays me back ₹600 (source = settlement) | 60000 | 0 |
 | Transfer or card bill payment | amount | 0 |
+| Money in (`account_id` is where it arrived) | amount | 0 |
 | Refund (`refund_of_id` set) | amount | negative of my part |
+
+**A typed payment and its bank SMS.** On "Same payment" the typed row (source `manual`) keeps everything the user entered and takes the message's `sms_id`, `reference_no` and, unless it is a transfer, `account_id`. The row made from the SMS is set aside (`ignored`). A transfer's second message stays on its own ignored row.
+
+**A group bill and its payment.** On "Same payment" the payment (source `sms` or `manual`) takes the bill's `shared_group_id`, `shared_expense_id` and my share. The row the sync made (source `split`) loses them and is set aside. A typed payment's amount then follows the bill until a bank SMS is matched to it.
 
 Indexes: `occurred_at`, `(category_id, occurred_at)`, `status`, `reference_no`.
 

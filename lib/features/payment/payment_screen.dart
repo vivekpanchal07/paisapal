@@ -14,12 +14,12 @@ import '../../domain/models.dart';
 import '../../sms/sms_parser.dart';
 import '../categories/category_sheet.dart';
 import '../friends/split_bill_screen.dart' show canSplit;
-import '../home/cash_expense_screen.dart';
 import '../sort/sort_message_screen.dart' show NotExpenseSheet;
 import '../sort/sort_screen.dart' show channelLabel;
+import 'add_payment_screen.dart';
 
-/// Tapping a payment in Recent or Recently sorted. A cash expense opens its
-/// edit screen (design 30); anything else opens design 29.
+/// Tapping a payment in Recent or Recently sorted. One typed in by
+/// hand opens its edit screen (designs 30 and 43); anything else opens design 29.
 class PaymentScreen extends ConsumerWidget {
   const PaymentScreen({super.key, required this.transactionId});
 
@@ -30,8 +30,9 @@ class PaymentScreen extends ConsumerWidget {
     final details = ref.watch(sortDetailsProvider(transactionId));
     return switch (details) {
       AsyncValue(value: final d?)
-          when d.transaction.source == TransactionSource.manual =>
-        CashExpenseScreen(existing: d.transaction),
+          when d.transaction.source == TransactionSource.manual &&
+              !d.transaction.isSharedWithFriends =>
+        AddPaymentScreen(existing: d.transaction),
       AsyncValue(value: final d?) => _Payment(details: d),
       AsyncValue(hasValue: true) || AsyncError() => Scaffold(
         body: SafeArea(

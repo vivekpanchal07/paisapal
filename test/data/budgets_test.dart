@@ -9,6 +9,8 @@ import 'package:paisapal/domain/budgets.dart';
 import 'package:paisapal/domain/models.dart';
 import 'package:paisapal/domain/repositories.dart';
 
+import '../cash.dart';
+
 void main() {
   late AppDatabase db;
   late DriftTransactionRepository txs;
@@ -32,7 +34,8 @@ void main() {
   ).active()).firstWhere((c) => c.name == name).id;
 
   Future<void> cash(int rupees, String category, {DateTime? at}) async =>
-      txs.addCashExpense(
+      addCashExpense(
+        db,
         amount: Money.rupees(rupees),
         categoryId: await cat(category),
         whatFor: '',

@@ -76,7 +76,10 @@ abstract final class SortNotifications {
     final List<AndroidNotificationAction> actions;
     if (result.possibleDuplicate case final earlier?) {
       title = '$amount again?';
-      body = earlier.merchant.isEmpty
+      body = earlier.source != TransactionSource.sms
+          ? 'Looks like the payment you added'
+                '${earlier.merchant.isEmpty ? '' : ' for ${earlier.merchant}'}.'
+          : earlier.merchant.isEmpty
           ? 'Looks like the same payment as a moment ago.'
           : 'Looks like the same payment as ${earlier.merchant}.';
       actions = const [

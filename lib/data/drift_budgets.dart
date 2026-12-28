@@ -230,9 +230,16 @@ class DriftBudgetRepository implements BudgetRepository {
     DateTime end,
   ) async {
     final ab = _db.accountBudgets;
-    final rows = await (_db.select(ab).join([
-      innerJoin(_db.accounts, _db.accounts.id.equalsExp(ab.accountId)),
-    ])..where(ab.month.equals(month))).get();
+    final rows =
+        await (_db.select(ab).join([
+                innerJoin(
+                  _db.accounts,
+                  _db.accounts.id.equalsExp(ab.accountId),
+                ),
+              ])
+              ..where(ab.month.equals(month))
+              ..where(_db.accounts.archived.equals(false)))
+            .get();
     if (rows.isEmpty) return const [];
 
     final t = _db.transactions;

@@ -52,3 +52,40 @@ String clockTime(DateTime when) {
   return '${d.hour.toString().padLeft(2, '0')}:'
       '${d.minute.toString().padLeft(2, '0')}';
 }
+
+/// "23 December", with the year when it is not [now]'s.
+String longDate(DateTime when, DateTime now) {
+  final d = when.toLocal();
+  final year = d.year == now.toLocal().year ? '' : ' ${d.year}';
+  return '${d.day} ${_months[d.month - 1]}$year';
+}
+
+/// "Today, 23 December", "Yesterday" or "20 December", over a day's payments.
+String dayHeading(DateTime when, DateTime now) => switch (dayLabel(when, now)) {
+  'today' => 'Today, ${longDate(when, now)}',
+  'yesterday' => 'Yesterday',
+  _ => longDate(when, now),
+};
+
+/// "19–23 December", "28 Nov – 3 Dec", or one day. A whole month or year is
+/// named: "December", "2025".
+String rangeLabel(DateTime from, DateTime to, DateTime now) {
+  final sameYear = from.year == to.year;
+  final year = sameYear && from.year == now.year ? '' : ' ${to.year}';
+  final wholeYear =
+      sameYear &&
+      from.month == 1 &&
+      from.day == 1 &&
+      to.month == 12 &&
+      to.day == 31;
+  if (wholeYear) return '${from.year}';
+  if (sameYear && from.month == to.month) {
+    final month = '${_months[from.month - 1]}$year';
+    if (from.day == to.day) return '${from.day} $month';
+    final last = DateTime(from.year, from.month + 1, 0).day;
+    if (from.day == 1 && to.day == last) return month;
+    return '${from.day}–${to.day} $month';
+  }
+  return '${shortDate(from)}${sameYear ? '' : ' ${from.year}'}'
+      ' – ${shortDate(to)}$year';
+}

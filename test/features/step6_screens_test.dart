@@ -7,6 +7,7 @@ import 'package:paisapal/data/database.dart';
 import 'package:paisapal/data/drift_repositories.dart';
 
 import '../fakes.dart';
+import '../cash.dart';
 
 // Live queries are never awaited here (they hang under the test clock).
 void main() {
@@ -43,7 +44,8 @@ void main() {
     final id = (await DriftCategoryRepository(
       db,
     ).active()).firstWhere((c) => c.name == category).id;
-    await DriftTransactionRepository(db).addCashExpense(
+    await addCashExpense(
+      db,
       amount: Money(paise),
       categoryId: id,
       whatFor: what,
@@ -146,7 +148,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.ensureVisible(find.text('Export to Excel'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export to Excel'));
     await tester.pumpAndSettle();

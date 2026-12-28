@@ -9,6 +9,7 @@ import '../../app/shared_providers.dart';
 import '../../app/theme.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
+import '../../core/widgets/buttons.dart';
 import '../../domain/budget_math.dart';
 import '../../domain/models.dart';
 
@@ -48,13 +49,20 @@ class HomeScreen extends ConsumerWidget {
                   _FriendsCard(overview: o),
                   const SizedBox(height: 16),
                 ],
-                _RecentHeading(onAdd: () => context.push('/add-cash')),
+                _RecentHeading(onAdd: () => context.push('/add-payment')),
                 ...switch (recent) {
                   AsyncData(value: final list) when list.isEmpty => [
                     const _Empty(),
                   ],
                   AsyncData(value: final list) => [
-                    for (final tx in list) _RecentRow(tx: tx, now: now),
+                    for (final tx in list.take(_recentShown))
+                      _RecentRow(tx: tx, now: now),
+                    const SizedBox(height: 10),
+                    // Design 44.
+                    QuietButton(
+                      label: 'See all payments',
+                      onPressed: () => context.push('/payments'),
+                    ),
                   ],
                   _ => const <Widget>[],
                 },
@@ -66,6 +74,9 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 }
+
+/// The rest are behind "See all payments".
+const _recentShown = 5;
 
 class _Header extends StatelessWidget {
   const _Header({required this.now, required this.spent, this.total});
@@ -319,7 +330,7 @@ class _RecentHeading extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               textStyle: mukta(16, FontWeight.w600),
             ),
-            child: const Text('Add cash expense'),
+            child: const Text('Add payment'),
           ),
         ],
       ),
@@ -407,7 +418,7 @@ class _Empty extends StatelessWidget {
         border: Border(top: BorderSide(color: AppColors.line)),
       ),
       child: Text(
-        'Nothing yet. Sorted payments and cash expenses show up here.',
+        'Nothing yet. Sorted payments and ones you add show up here.',
         style: mukta(16, FontWeight.w400, color: AppColors.mutedText),
       ),
     );

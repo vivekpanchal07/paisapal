@@ -26,8 +26,30 @@ abstract interface class CategoryRepository {
   Future<int> paymentCount(String id);
 }
 
+/// What came of adding or changing an account: it was saved, or [clash] is
+/// the account that already has the name or the last digits.
+typedef AccountSaved = ({Account? saved, Account? clash});
+
 abstract interface class AccountRepository {
-  Future<Account> cash();
+  /// Active ones by name, then archived.
+  Stream<List<Account>> watchAll();
+
+  Future<AccountSaved> add({
+    required String name,
+    required AccountType type,
+    String? lastDigits,
+  });
+
+  /// The type stays: bank SMS are matched by type and last digits.
+  Future<AccountSaved> edit(
+    String id, {
+    required String name,
+    String? lastDigits,
+  });
+
+  /// Archived accounts are not offered. Their payments stay, and bank SMS
+  /// for them still find them.
+  Future<void> setArchived(String id, bool archived);
 }
 
 /// What happened to an incoming SMS.
@@ -63,11 +85,29 @@ final class SmsPending extends SmsSaveResult {
 }
 
 abstract interface class TransactionRepository {
-  /// Saves a cash expense that is already sorted.
-  Future<MoneyTransaction> addCashExpense({
+  /// Saves a payment typed in by hand, already sorted. An expense needs
+  /// [categoryId]. Money in goes into [accountId]. A transfer goes from
+  /// [accountId] to [toAccountId], and one to a credit card is a card bill.
+  /// Only an expense counts as spending (rule 4).
+  Future<MoneyTransaction> addPayment({
+    required TransactionType type,
     required Money amount,
-    required String categoryId,
-    required String whatFor,
+    required String accountId,
+    String? toAccountId,
+    String? categoryId,
+    String whatFor = '',
+    required DateTime occurredAt,
+  });
+
+  /// A payment already sorted, from a bank SMS or a bill I paid in a group,
+  /// that one about to be typed in may be: the same type and amount within a
+  /// day, and an account that fits. The app asks before adding a second one.
+  /// (A bank SMS still waiting is asked about when it is sorted.)
+  Future<MoneyTransaction?> alreadySaved({
+    required TransactionType type,
+    required Money amount,
+    required String accountId,
+    String? toAccountId,
     required DateTime occurredAt,
   });
 
@@ -100,7 +140,11 @@ abstract interface class TransactionRepository {
     String? partnerId,
   });
 
-  /// "Same payment": this one is a second message about an earlier payment.
+  /// "Same payment": this one is a second message about an earlier payment,
+  /// or the bank's message about one I typed in. The one I typed in is kept,
+  /// with its category, and takes the account from the message. When one of
+  /// the two is a bill I added in a group, the payment is kept and becomes
+  /// that bill's, so only my share counts.
   Future<void> markDuplicate(String transactionId);
 
   /// Links a refund to the payment it gives back for. The refund takes the
@@ -149,18 +193,20 @@ abstract interface class TransactionRepository {
 
   Future<MoneyTransaction?> byId(String id);
 
-  /// Changes a cash expense I typed in (design 30). Nothing else can change
-  /// its amount: an SMS amount comes from the bank.
-  Future<void> editCashExpense(
+  /// Changes a payment I typed in (designs 30 and 43). Nothing else can
+  /// change its amount: an SMS amount comes from the bank. The type stays.
+  Future<void> editPayment(
     String id, {
     required Money amount,
-    required String whatFor,
+    required String accountId,
+    String? toAccountId,
+    String? categoryId,
+    String whatFor = '',
     required DateTime occurredAt,
-    required String categoryId,
   });
 
-  /// Removes a cash expense I typed in. Other rows are set aside instead.
-  Future<void> deleteCashExpense(String id);
+  /// Removes a payment I typed in. Other rows are set aside instead.
+  Future<void> deletePayment(String id);
 
   /// My own payment a shared bill was split from, if any. Its amount then
   /// comes from the bank and stays fixed.
@@ -178,8 +224,8 @@ abstract interface class TransactionRepository {
   /// Pending transactions, newest first.
   Stream<List<MoneyTransaction>> watchPending();
 
-  /// Sorted transactions, newest first.
-  Stream<List<MoneyTransaction>> watchRecent({int limit = 20});
+  /// Sorted transactions, newest first; all of them when [limit] is null.
+  Stream<List<MoneyTransaction>> watchRecent({int? limit = 20});
 
   /// Received bank SMS, newest first, for the Sort tab's test list.
   Stream<List<SmsInboxItem>> watchSmsInbox({int limit = 50});

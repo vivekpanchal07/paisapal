@@ -9,6 +9,7 @@ import 'package:paisapal/domain/models.dart';
 import 'package:paisapal/domain/repositories.dart';
 
 import '../fakes.dart';
+import '../cash.dart';
 
 // Live queries are never awaited here (they hang under the test clock).
 void main() {
@@ -49,7 +50,8 @@ void main() {
   }
 
   Future<MoneyTransaction> cash(String what, String category) async =>
-      transactions.addCashExpense(
+      addCashExpense(
+        db,
         amount: Money(12000),
         categoryId: await categoryId(category),
         whatFor: what,
@@ -64,7 +66,7 @@ void main() {
     await tester.tap(find.text('Auto'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cash expense'), findsOneWidget);
+    expect(find.text('Edit payment'), findsOneWidget);
     expect(find.text('Save changes'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '150');
     await tapButton(tester, 'Travel');
