@@ -17,6 +17,7 @@ import '../platform/incoming_sms.dart';
 import '../platform/notifications.dart';
 import '../platform/permissions.dart';
 import '../platform/platform_bridge.dart';
+import '../platform/sms_catch_up.dart';
 
 /// Where the app opens. Set in main.dart.
 final initialLocationProvider = Provider<String>((ref) => '/home');
@@ -184,6 +185,24 @@ final testMessageProvider = Provider<Future<SmsSaveResult> Function(String)>((
 });
 
 // ---- Phone -----------------------------------------------------------------
+
+/// Finds bank SMS the receiver missed, when the app opens and each time it
+/// comes back to the front. Watched by the app root. Tests replace it with
+/// nothing.
+final smsCatchUpProvider = Provider<void>((ref) {
+  final bridge = ref.watch(platformBridgeProvider);
+  final catchUp = SmsCatchUp(
+    canRead: ref.watch(appPermissionsProvider).ensureSmsRead,
+    lastCheck: bridge.lastSmsCheck,
+    setLastCheck: bridge.setLastSmsCheck,
+    read: bridge.readSms,
+    transactions: ref.watch(transactionRepositoryProvider),
+    notify: SortNotifications.showMissed,
+  );
+  final lifecycle = AppLifecycleListener(onResume: catchUp.run);
+  ref.onDispose(lifecycle.dispose);
+  catchUp.run();
+});
 
 /// Clears a payment's notification once it is sorted. Tests replace it.
 final cancelNotificationProvider = Provider<Future<void> Function(String)>(

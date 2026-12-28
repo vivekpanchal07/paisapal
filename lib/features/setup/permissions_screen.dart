@@ -72,7 +72,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
             const SizedBox(height: 20),
             _PermissionCard(
               title: 'Bank messages',
-              reason: 'To notice payments, even when the app is closed.',
+              reason: 'To notice payments, and find any it missed.',
               granted: state?.smsGranted,
             ),
             const SizedBox(height: 12),

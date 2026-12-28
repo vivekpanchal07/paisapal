@@ -32,6 +32,23 @@ class MainActivity : FlutterFragmentActivity() {
                         PlatformSettings.openAppDetails(this)
                         result.success(null)
                     }
+                    "smsAccess" -> result.success(
+                        mapOf(
+                            "receive" to SmsInbox.canReceive(this),
+                            "read" to SmsInbox.canRead(this),
+                        ),
+                    )
+                    "getLastSmsCheck" -> result.success(SmsInbox.lastCheck(this))
+                    "setLastSmsCheck" -> {
+                        SmsInbox.setLastCheck(this, (call.arguments as Number).toLong())
+                        result.success(null)
+                    }
+                    "readSms" -> SmsInbox.read(
+                        applicationContext,
+                        from = call.argument<Number>("from")!!.toLong(),
+                        until = call.argument<Number>("until")!!.toLong(),
+                        result = result,
+                    )
                     else -> result.notImplemented()
                 }
             }

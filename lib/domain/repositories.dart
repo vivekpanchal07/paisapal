@@ -73,12 +73,15 @@ abstract interface class TransactionRepository {
 
   /// Saves an incoming SMS and, when it is a payment, a pending transaction.
   /// [sentAt] comes from the SMS itself, so the same message read twice is
-  /// recognised.
+  /// recognised. Set [fromInbox] when it was read from the phone's inbox:
+  /// some phones store slightly different times there, so the text and the
+  /// time it arrived are compared too.
   Future<SmsSaveResult> saveSms({
     required String sender,
     required String body,
     required DateTime sentAt,
     required DateTime receivedAt,
+    bool fromInbox = false,
   });
 
   /// The user picked a category for a pending transaction.

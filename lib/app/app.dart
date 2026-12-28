@@ -15,6 +15,7 @@ class PaisaPalApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(otherWritersProvider);
+    ref.watch(smsCatchUpProvider);
     ref.watch(budgetAlertsProvider);
     ref.watch(sharedSyncProvider);
     ref.watch(autoBackupProvider);

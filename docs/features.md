@@ -8,7 +8,7 @@
 - Notify: "₹450 at Swiggy. Which category?" with up to three buttons: the suggested category, Split, More.
 - "More" opens the Sort screen. Unanswered messages wait on the Sort tab, which lists them with "Start sorting" and the recently sorted ones below (design 24). "Test a message" is behind the button at the top right (design 25). Arrows move between them without sorting, and "Ignore" sets one aside after asking what it is (own transfer, card bill, or something else), so it never counts as spending (design 23).
 - "Always use Food for Swiggy" saves a merchant rule. A rule suggests a category; it does not skip the question in version 1.
-- Must work when the app is closed. On opening, also check for messages missed since the last run.
+- Must work when the app is closed. On opening, and each time the app comes back to the front, it also reads bank SMS that arrived since the last check, adds the payments that were missed to Sort and shows one notification for them. The time of the last check is kept on the phone. The first check starts from the update or install, so old messages are not added.
 - Drop duplicates: same reference number, or same amount, account and direction within a few minutes. When unsure, ask instead of dropping.
 
 ### Personal money

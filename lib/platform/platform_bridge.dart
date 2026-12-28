@@ -23,6 +23,21 @@ class PhoneInfo {
   bool get mayRestrictSms => sdkInt >= 33;
 }
 
+/// One message from the phone's SMS inbox.
+class InboxSms {
+  const InboxSms({
+    required this.sender,
+    required this.body,
+    required this.sentAt,
+    required this.receivedAt,
+  });
+
+  final String sender;
+  final String body;
+  final DateTime sentAt;
+  final DateTime receivedAt;
+}
+
 class PlatformBridge {
   const PlatformBridge();
 
@@ -50,4 +65,42 @@ class PlatformBridge {
       await _channel.invokeMethod<bool>('openAutoStartSettings') ?? false;
 
   Future<void> openAppSettings() => _channel.invokeMethod('openAppSettings');
+
+  /// Which SMS permissions Android has given.
+  Future<({bool receive, bool read})> smsAccess() async {
+    final map = await _channel.invokeMapMethod<String, bool>('smsAccess') ?? {};
+    return (receive: map['receive'] ?? false, read: map['read'] ?? false);
+  }
+
+  /// When the inbox was last checked for missed bank SMS. Null before the
+  /// first check. Kept on this phone.
+  Future<DateTime?> lastSmsCheck() async {
+    final ms = await _channel.invokeMethod<int>('getLastSmsCheck');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms).toUtc();
+  }
+
+  Future<void> setLastSmsCheck(DateTime at) =>
+      _channel.invokeMethod('setLastSmsCheck', at.millisecondsSinceEpoch);
+
+  /// Bank SMS that arrived in this time, oldest first. The same senders the
+  /// SMS receiver accepts.
+  Future<List<InboxSms>> readSms(DateTime from, DateTime until) async {
+    final rows =
+        await _channel.invokeListMethod<Map<Object?, Object?>>('readSms', {
+          'from': from.millisecondsSinceEpoch,
+          'until': until.millisecondsSinceEpoch,
+        }) ??
+        const [];
+    DateTime time(Object? ms) =>
+        DateTime.fromMillisecondsSinceEpoch(ms! as int, isUtc: true);
+    return [
+      for (final r in rows)
+        InboxSms(
+          sender: r['sender']! as String,
+          body: r['body']! as String,
+          sentAt: time(r['sentAt']),
+          receivedAt: time(r['receivedAt']),
+        ),
+    ];
+  }
 }

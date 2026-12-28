@@ -47,6 +47,7 @@ List<Override> testOverrides({
   initialLocationProvider.overrideWithValue(start),
   databaseProvider.overrideWithValue(db),
   otherWritersProvider.overrideWithValue(null),
+  smsCatchUpProvider.overrideWithValue(null),
   budgetAlertsProvider.overrideWithValue(null),
   autoBackupProvider.overrideWithValue(null),
   if (!sync) sharedSyncProvider.overrideWithValue(null),

@@ -143,6 +143,29 @@ abstract final class SortNotifications {
     );
   }
 
+  static const _missedId = 2;
+
+  /// One notification for everything a check of the inbox found.
+  static Future<void> showMissed(int count) => _plugin.show(
+    id: _missedId,
+    title: count == 1
+        ? 'Found 1 missed payment'
+        : 'Found $count missed payments',
+    body: 'Tap to sort.',
+    payload: routePayload('/sort'),
+    notificationDetails: const NotificationDetails(
+      android: AndroidNotificationDetails(
+        _channelId,
+        _channelName,
+        channelDescription: 'Asks which category a payment belongs to.',
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.message,
+        color: Color(0xFFFFB31A),
+      ),
+    ),
+  );
+
   /// A tap that opens the app. The notification itself, More and Split all
   /// open the "Which category?" screen for that payment: Split needs a
   /// category first, then "Split it" there.

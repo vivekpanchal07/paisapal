@@ -158,6 +158,7 @@ class DriftTransactionRepository implements TransactionRepository {
     required String body,
     required DateTime sentAt,
     required DateTime receivedAt,
+    bool fromInbox = false,
   }) async {
     final hash = sha256
         .convert(
@@ -169,7 +170,9 @@ class DriftTransactionRepository implements TransactionRepository {
 
     try {
       return await _db.transaction(
-        () => _saveSms(sender, body, receivedAt, hash),
+        () async => fromInbox && await _receivedAlready(body, receivedAt)
+            ? const SmsDuplicate()
+            : await _saveSms(sender, body, receivedAt, hash),
       );
     } catch (_) {
       // Another engine may have saved the same message at the same moment.
@@ -183,6 +186,21 @@ class DriftTransactionRepository implements TransactionRepository {
         _db.smsMessages,
       )..where((s) => s.contentHash.equals(hash))).getSingleOrNull() !=
       null;
+
+  /// The SMS receiver already saved this text at about this time.
+  Future<bool> _receivedAlready(String body, DateTime receivedAt) async {
+    const near = Duration(minutes: 2);
+    final at = receivedAt.toUtc();
+    final rows =
+        await (_db.select(_db.smsMessages)..where(
+              (s) =>
+                  s.receivedAt.isBetweenValues(at.subtract(near), at.add(near)),
+            ))
+            .get();
+    String plain(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final text = plain(body);
+    return rows.any((r) => plain(r.body) == text);
+  }
 
   Future<SmsSaveResult> _saveSms(
     String sender,

@@ -1,5 +1,9 @@
 # What's new
 
+## 1.1.1 (not released yet)
+
+- Finds payments missed while the phone kept PaisaPal from running, and adds them to Sort when you open the app. This uses Android's permission to read SMS. Messages are still read only on your phone.
+
 ## 1.1.0 (25 December 2026)
 
 **New**
