@@ -28,8 +28,9 @@ Then refresh `android/app/google-services.json` with `flutterfire configure`. Th
 3. `dart format .`, `flutter analyze`, `flutter test`.
 4. `flutter build apk --release`. The file is `build/app/outputs/flutter-apk/app-release.apk`.
 5. In `site/index.html`, change the version, date, size, What's new and both download links.
-6. Commit, then tag that commit and push both: `git tag -a v1.1.1 -m "PaisaPal 1.1.1"`, then `git push origin master v1.1.1`.
+6. Commit, then tag that commit and push both: `git tag -a v1.1.1 -m "PaisaPal 1.1.1"`, then `git push origin v1.1.1`. Leave `master` for step 8.
 7. On GitHub, open Releases › Draft a new release, choose the tag, attach the APK named `PaisaPal-1.1.1.apk`, and publish. It installs over any release from 1.1.0 on.
+8. `git push origin master`. This publishes the website, so its download link works from the first minute.
 
 The download links need exactly that tag and file name.
 

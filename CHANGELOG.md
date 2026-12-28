@@ -1,20 +1,22 @@
 # What's new
 
-## 1.3.0 (not released yet)
+## 1.3.0 (28 December 2026)
+
+Includes everything in 1.2.0 and 1.1.1, which were not released on their own. Installs over 1.1.0; your data stays.
 
 - Settings › Accounts: add, rename and archive banks, cards, wallets and cash.
 - Add payment on Home takes an expense, money in or a transfer, from any account. It replaces Add cash expense.
 - See all payments on Home: search by shop or note, and filter by date, category or account.
 - When a bank SMS arrives for a payment you already added, PaisaPal asks "Same payment?" so it counts once. It also asks when you type in a payment that is already here, and when a bill you added in a group matches a payment.
 
-## 1.2.0 (not released yet)
+## 1.2.0 (released as part of 1.3.0)
 
 - Find a friend by their Google email. If they use PaisaPal they get a request in the app; if not, add them by name and the request waits until they sign in.
 - Requests at the top of the Split tab, with Accept and Not now. Bills added before they accept carry over.
 - Add people to a group from your friends, by email or by name.
 - Settings › Privacy › Friends can find me: choose whether someone who types your exact email sees your name.
 
-## 1.1.1 (not released yet)
+## 1.1.1 (released as part of 1.3.0)
 
 - Finds payments missed while the phone kept PaisaPal from running, and adds them to Sort when you open the app. This uses Android's permission to read SMS. Messages are still read only on your phone.
 

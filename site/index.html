@@ -139,8 +139,8 @@ footer p { color: var(--muted); font-size: 15px; }
       <p class="lead">Pay the way you always do. PaisaPal reads the bank message, asks one quick question, and keeps your budget and your friends' bills in order. This guide shows every part of the app, from the first tap to the handy extras.</p>
     </div>
     <div class="get">
-      <a class="download" href="https://github.com/vivekpanchal07/paisapal/releases/download/v1.1.0/PaisaPal-1.1.0.apk">Download for Android</a>
-      <span>Version 1.1.0 · 70 MB · Android 7.0 or later</span>
+      <a class="download" href="https://github.com/vivekpanchal07/paisapal/releases/download/v1.3.0/PaisaPal-1.3.0.apk">Download for Android</a>
+      <span>Version 1.3.0 · 70 MB · Android 7.0 or later</span>
     </div>
     <div class="pills"><span>SMS read on your phone</span><span>Only your share counts</span></div>
     <div>
@@ -164,7 +164,7 @@ footer p { color: var(--muted); font-size: 15px; }
       <div class="words">
         <div class="title"><div class="num">1</div><h3>Install the app</h3></div>
         <ol>
-          <li>On your Android phone, <a href="https://github.com/vivekpanchal07/paisapal/releases/download/v1.1.0/PaisaPal-1.1.0.apk">download PaisaPal</a> and open the file.</li>
+          <li>On your Android phone, <a href="https://github.com/vivekpanchal07/paisapal/releases/download/v1.3.0/PaisaPal-1.3.0.apk">download PaisaPal</a> and open the file.</li>
           <li>If Android blocks it, tap <b>Settings</b> and allow <b>Install unknown apps</b> for that app, then go back and tap <b>Install</b>.</li>
           <li>Open PaisaPal. It starts with two permissions.</li>
         </ol>
@@ -272,7 +272,7 @@ footer p { color: var(--muted); font-size: 15px; }
         <div class="title"><div class="num">6</div><h3>Questions PaisaPal may ask</h3></div>
         <p>PaisaPal never counts money twice. When a message looks like one of these, it asks first, with one tap to answer:</p>
         <div class="qa">
-          <div><b>Same payment?</b><span>Two messages for one payment, like an SMS from both your bank and the card. Tap Same payment and one is set aside.</span></div>
+          <div><b>Same payment?</b><span>Two messages for one payment, like an SMS from both your bank and the card. Or one you typed in that your bank also sent, or a group bill that matches a payment. Tap Same payment and it counts once.</span></div>
           <div><b>Looks like a transfer</b><span>Money moved between two of your own accounts. It isn't spending or income.</span></div>
           <div><b>Credit card bill</b><span>Paying off your card. You already counted the shopping when you made it.</span></div>
           <div><b>Refund of which payment?</b><span>Money back from a shop. Link it to the payment and that spending goes down.</span></div>
@@ -297,16 +297,24 @@ footer p { color: var(--muted); font-size: 15px; }
 
     <div class="stop flip">
       <div class="words">
-        <div class="title"><div class="num">7</div><h3>Paid in cash?</h3></div>
-        <p>Cash leaves no SMS. On Home, tap <b>Add cash expense</b>, type the amount, pick a category and <b>Save</b>. It counts in your budget straight away.</p>
+        <div class="title"><div class="num">7</div><h3>Add a payment yourself</h3></div>
+        <p>Cash leaves no SMS. On Home, tap <b>Add payment</b> and choose what it is:</p>
+        <ul>
+          <li><b>Expense:</b> the amount, what you paid from and a category. It counts in your budget straight away.</li>
+          <li><b>Money in:</b> salary, or money from someone. It never lowers your spending.</li>
+          <li><b>Transfer:</b> between your own accounts, like bank to wallet. It isn't spending.</li>
+        </ul>
+        <p>Add your banks, cards and wallets in <b>Settings › Accounts</b>, where you can also rename or archive them. Banks and cards from your SMS appear there by themselves.</p>
         <p class="tip">Want to see how PaisaPal reads a message? On the Sort tab, tap <b>Test a message</b> at the top right and paste one in. If it's a payment, it's saved to your Sort list like any other.</p>
       </div>
-      <div class="phone" role="img" aria-label="Cash expense screen">
+      <div class="phone" role="img" aria-label="Add payment screen">
         <div class="ph-body">
-          <div class="mid" style="margin-top:8px">Cash expense</div>
+          <div class="mid" style="margin-top:8px">Add payment</div>
+          <div class="grid3"><div class="btn gold" style="padding:5px 4px">Expense</div><div class="btn soft" style="padding:5px 4px">Money in</div><div class="btn soft" style="padding:5px 4px">Transfer</div></div>
           <div class="lbl">Amount in rupees</div>
           <div class="field" style="font:800 22px/1.2 var(--display)">₹120</div>
-          <div class="mid">Which category?</div>
+          <div class="grid2"><div><div class="lbl">Paid from</div><div class="field">Cash</div></div><div><div class="lbl">Date</div><div class="field">Today</div></div></div>
+          <div class="mid">Category</div>
           <div class="grid3"><div class="cat">Food</div><div class="cat">Groceries</div><div class="cat on">Travel</div><div class="cat">Shopping</div><div class="cat">Bills</div><div class="cat">Fun</div></div>
           <div style="flex:1"></div>
           <div class="btn gold" style="padding:10px">Save</div>
@@ -317,9 +325,10 @@ footer p { color: var(--muted); font-size: 15px; }
       <div class="words">
         <div class="title"><div class="num">8</div><h3>Fix a mistake</h3></div>
         <p>Picked the wrong category? Tap the payment under <b>Recent</b> on Home, or <b>Recently sorted</b> on the Sort tab.</p>
+        <p>Older one? Tap <b>See all payments</b> on Home. Search by shop or note, or filter by date, category or account.</p>
         <ul>
           <li><b>From a bank SMS:</b> change the category, add a note like "Birthday dinner", <b>Split it with friends</b> if you forgot, or <b>Ignore</b> it if it wasn't spending. The amount stays as your bank sent it.</li>
-          <li><b>Cash you typed in:</b> change the amount, what it was for, the date or the category, then <b>Save changes</b>. Or <b>Delete this expense</b>; it asks first.</li>
+          <li><b>One you typed in:</b> change the amount, the account, what it was for, the date or the category, then <b>Save changes</b>. Or <b>Delete this expense</b>; it asks first.</li>
         </ul>
         <p class="tip">Your budget and Safe to spend update straight away.</p>
       </div>
@@ -388,7 +397,7 @@ footer p { color: var(--muted); font-size: 15px; }
           </div>
           <div class="card row"><b>2 messages to sort</b><span class="in">›</span></div>
           <div class="grid2"><div class="card"><div class="sm">You get back</div><b class="in">₹990</b></div><div class="card"><div class="sm">You owe</div><b class="out">₹850</b></div></div>
-          <div class="row"><b>Recent</b><span class="sm in">Add cash expense</span></div>
+          <div class="row"><b>Recent</b><span class="sm in">Add payment</span></div>
           <div class="card row"><span>Movie night<br><span class="sm">Fun, your share of ₹1,200</span></span><b>₹300</b></div>
         </div>
         <div class="ph-tabs"><span class="on">Home</span><span>Sort</span><span>Budgets</span><span>Split</span></div>
@@ -509,7 +518,8 @@ footer p { color: var(--muted); font-size: 15px; }
           <li><b>Add friend</b> for one person, like a roommate or a cab buddy. Only you two see what you add.</li>
           <li><b>New group</b> for trips, a flat or office lunch. Everyone in it sees its bills.</li>
         </ul>
-        <p>Each friend or group gets a <b>6-letter code</b>. Tap <b>Invite on WhatsApp</b> or <b>Send code on WhatsApp</b>. A code works for 7 days, and a friend code works for one person only.</p>
+        <p><b>Find them by email.</b> Type the Google email they use. If they're on PaisaPal you see their name and they get a request at the top of their Split tab. You can add bills before they accept. In a group, <b>Add people</b> picks from your friends, or finds someone by email or name.</p>
+        <p>You can also use a <b>6-letter code</b>. Tap <b>Invite on WhatsApp</b> or <b>Send code on WhatsApp</b>. A code works for 7 days, and a friend code works for one person only.</p>
         <p><b>Someone sent you a code?</b> On Split, tap <b>Enter code</b> under the balance, or <b>Enter their code</b> on Add a friend.</p>
       </div>
       <div class="phone" role="img" aria-label="Split tab with friends and groups">
@@ -536,7 +546,8 @@ footer p { color: var(--muted); font-size: 15px; }
       <div class="words">
         <div class="title"><div class="num">16</div><h3>Friends who don't use PaisaPal</h3></div>
         <p>Add them by name, with their email if you know it. They pay and owe just like everyone else, and you keep their records.</p>
-        <p>If they join later with that Google email and use your code, PaisaPal asks <b>"Is this you?"</b>. Once they say yes, everything recorded under their name moves to their own account. With a friend code they join as that friend straight away.</p>
+        <p>If they sign in later with that Google email, they get your request. Once they accept, everything recorded under their name moves to their own account.</p>
+        <p>If they use a group's code instead, PaisaPal asks <b>"Is this you?"</b>. A yes does the same. With a friend code they join as that friend straight away.</p>
       </div>
       <div class="phone" role="img" aria-label="Is this you? card after joining">
         <div class="ph-body">
@@ -773,7 +784,7 @@ footer p { color: var(--muted); font-size: 15px; }
     <div>
       <details>
         <summary>A payment happened but no notification came.</summary>
-        <p>Check that SMS and notifications are allowed, and that Auto-start is on with battery use set to No restrictions (step 2). Messages sent as chat (RCS) inside Google Messages aren't bank SMS, so PaisaPal can't see them yet. To add a payment it missed, copy the bank message, then on the Sort tab tap Test a message and paste it in. It joins your Sort list.</p>
+        <p>Check that SMS and notifications are allowed, and that Auto-start is on with battery use set to No restrictions (step 2). Messages sent as chat (RCS) inside Google Messages aren't bank SMS, so PaisaPal can't see them yet. Payments missed while your phone kept PaisaPal from running are added to Sort when you open the app. If one still isn't there, copy the bank message, then on the Sort tab tap Test a message and paste it in. It joins your Sort list.</p>
       </details>
       <details>
         <summary>I sorted something into the wrong category.</summary>
@@ -781,7 +792,7 @@ footer p { color: var(--muted); font-size: 15px; }
       </details>
       <details>
         <summary>Can I delete a payment?</summary>
-        <p>A cash expense you typed in, yes: tap it and choose Delete this expense. A payment from a bank SMS can't be deleted, because the bank really sent it, but Ignore sets it aside so it never counts.</p>
+        <p>One you typed in, yes: tap it and choose Delete. A payment from a bank SMS can't be deleted, because the bank really sent it, but Ignore sets it aside so it never counts.</p>
       </details>
       <details>
         <summary>How do I get rid of an old trip group?</summary>
@@ -814,21 +825,23 @@ footer p { color: var(--muted); font-size: 15px; }
       <details>
         <summary>Who can see my data?</summary>
         <p>Bank messages, your own payments and budgets are kept on your phone, and friends never see them. Bills you split are shared only with the people in that group or with that friend. If you back up, a locked copy of everything goes to your own Google Drive.</p>
+        <p>Once you sign in, someone who types your exact Google email can see your name, so friends can find you. Turn this off in Settings › Privacy › Friends can find me.</p>
       </details>
     </div>
   </section>
 
   <section class="part" id="new">
-    <div class="part-head"><span class="k">Version 1.1.0 · 25 December 2026</span><h2>What's new</h2></div>
+    <div class="part-head"><span class="k">Version 1.3.0 · 28 December 2026</span><h2>What's new</h2></div>
     <div class="qa">
-      <div><b>Reports</b><span>Each month by category, and how the last six months compare.</span></div>
-      <div><b>App lock</b><span>Open PaisaPal with your fingerprint, face or phone PIN.</span></div>
-      <div><b>Export to Excel</b><span>Your payments and category totals for any dates you pick.</span></div>
-      <div><b>Fix a payment</b><span>Tap it to change the category, add a note or split it.</span></div>
-      <div><b>Your own categories</b><span>Add, rename and archive them.</span></div>
-      <div><b>Tidier splits</b><span>Edit or delete a bill, and archive groups once you're even.</span></div>
+      <div><b>Find friends by email</b><span>They get a request in the app. No code needed.</span></div>
+      <div><b>Add people to a group</b><span>From your friends, by email or by name.</span></div>
+      <div><b>Your accounts</b><span>Add, rename and archive banks, cards, wallets and cash.</span></div>
+      <div><b>Add any payment</b><span>An expense, money in or a transfer, from any account.</span></div>
+      <div><b>All payments</b><span>Search by shop or note, and filter by date, category or account.</span></div>
+      <div><b>Missed payments</b><span>Picked up from your bank SMS when you open the app.</span></div>
+      <div><b>Counted once</b><span>PaisaPal asks when a payment looks like one that's already there.</span></div>
     </div>
-    <div class="note"><b>Updating from an older version?</b> Back up in Settings first, uninstall PaisaPal, install 1.1.0, then restore. You only do this once; later versions install over this one.</div>
+    <div class="note"><b>Have 1.1.0?</b> Install 1.3.0 over it; your data stays. <b>Have an older one?</b> Back up in Settings first, uninstall PaisaPal, install 1.3.0, then restore. You only do this once.</div>
   </section>
 
   <footer>
