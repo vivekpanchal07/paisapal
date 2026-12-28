@@ -555,18 +555,11 @@ class _SplitBillScreenState extends ConsumerState<SplitBillScreen> {
                   onPressed: group == null
                       ? null
                       : () async {
-                          final person = await context
-                              .push<({String name, String? email})>(
-                                '/split/add-person',
-                              );
+                          final person = await context.push<NewPerson>(
+                            '/split/add-person',
+                          );
                           if (person == null) return;
-                          await ref
-                              .read(sharedRepositoryProvider)
-                              .addGuest(
-                                group.id,
-                                name: person.name,
-                                email: person.email,
-                              );
+                          await addToGroup(ref, group.id, person);
                         },
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.indigo,

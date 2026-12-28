@@ -7,6 +7,7 @@ import '../../app/shared_providers.dart';
 import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../core/widgets/buttons.dart';
+import '../../domain/shared_repositories.dart';
 import 'friend_screen.dart';
 import 'sign_in_screen.dart';
 
@@ -51,6 +52,7 @@ class _Friends extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const _Requests(),
               // Design 21: easy to find for anyone sent a code.
               const _CodeBar(),
               const SizedBox(height: 20),
@@ -174,6 +176,127 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// Design 39: people who added me, waiting for Accept or Not now.
+class _Requests extends ConsumerStatefulWidget {
+  const _Requests();
+
+  @override
+  ConsumerState<_Requests> createState() => _RequestsState();
+}
+
+class _RequestsState extends ConsumerState<_Requests> {
+  /// The group whose request is being answered.
+  String? _busy;
+
+  Future<void> _answer(FriendRequest r, {required bool accept}) async {
+    setState(() => _busy = r.groupId);
+    try {
+      final friends = ref.read(friendRepositoryProvider);
+      await (accept ? friends.accept(r) : friends.dismiss(r));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('That did not work. Try again in a moment.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final r in ref.watch(openRequestsProvider)) ...[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  r.isDirect
+                      ? '${r.fromName} added you as a friend'
+                      : '${r.fromName} added you to ${r.groupName}',
+                  style: mukta(17, FontWeight.w700),
+                ),
+                Text(
+                  '${r.fromEmail}'
+                  '${switch (r.bills) {
+                    0 => '.',
+                    1 => ' · 1 bill waiting.',
+                    final n => ' · $n bills waiting.',
+                  }}'
+                  ' Accept only if you know them.',
+                  style: mukta(15, FontWeight.w400, color: AppColors.mutedText),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _RequestButton(
+                        label: 'Not now',
+                        background: AppColors.soft,
+                        foreground: AppColors.ink,
+                        onPressed: _busy != null
+                            ? null
+                            : () => _answer(r, accept: false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _RequestButton(
+                        label: 'Accept',
+                        background: AppColors.ink,
+                        foreground: AppColors.card,
+                        onPressed: _busy != null
+                            ? null
+                            : () => _answer(r, accept: true),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
+      ],
+    );
+  }
+}
+
+class _RequestButton extends StatelessWidget {
+  const _RequestButton({
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onPressed,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(
+      backgroundColor: background,
+      foregroundColor: foreground,
+      minimumSize: const Size(48, 48),
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+      ),
+      textStyle: mukta(16, FontWeight.w700),
+    ),
+    child: Text(label),
+  );
+}
+
 class _FriendRow extends ConsumerWidget {
   const _FriendRow({required this.friend, required this.first});
 
@@ -221,7 +344,9 @@ class _FriendRow extends ConsumerWidget {
                     Text(friend.name, style: mukta(17, FontWeight.w700)),
                     Text(
                       b.isZero
-                          ? 'all even'
+                          ? friend.isGuest
+                                ? '${guestNote(found: friend.uid != null)} · even'
+                                : 'all even'
                           : owesMe
                           ? 'owes you $amount'
                           : 'you owe $amount',

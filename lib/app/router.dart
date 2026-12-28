@@ -13,6 +13,7 @@ import '../features/reports/reports_screen.dart';
 import '../features/friends/add_friend_screen.dart';
 import '../features/friends/add_person_screen.dart';
 import '../features/friends/archived_screen.dart';
+import '../features/friends/find_friend_screen.dart';
 import '../features/friends/friend_screen.dart';
 import '../features/friends/friends_screen.dart';
 import '../features/friends/group_screen.dart';
@@ -139,15 +140,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'join',
                 builder: (context, state) => const JoinGroupScreen(),
               ),
-              // /split/add-friend, ?group=<id> for an existing friend,
-              // ?name=Aarav to start with a name.
+              // /split/add-friend finds someone by email. By name or code:
+              // ?group=<id> for an existing friend, ?name=Aarav to start
+              // with a name (may be empty).
               GoRoute(
                 path: 'add-friend',
-                builder: (context, state) => AddFriendScreen(
-                  key: ValueKey(state.uri.toString()),
-                  groupId: state.uri.queryParameters['group'],
-                  name: state.uri.queryParameters['name'],
-                ),
+                builder: (context, state) => state.uri.queryParameters.isEmpty
+                    ? const FindFriendScreen()
+                    : AddFriendScreen(
+                        key: ValueKey(state.uri.toString()),
+                        groupId: state.uri.queryParameters['group'],
+                        name: state.uri.queryParameters['name'],
+                      ),
               ),
               GoRoute(
                 path: 'archived',

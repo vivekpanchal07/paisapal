@@ -12,7 +12,8 @@ import '../../platform/launchers.dart';
 
 /// Design 18. Without [groupId]: add a friend to split with one-to-one (a
 /// direct group with them as a guest). With it: that friend's details and
-/// friend code ("Code and details" on the friend page).
+/// friend code ("Code and details" on the friend page). Adding by email is
+/// FindFriendScreen; this is for a name only, or a code.
 class AddFriendScreen extends ConsumerStatefulWidget {
   const AddFriendScreen({super.key, this.groupId, this.name});
 
@@ -74,7 +75,7 @@ class _AddFriendScreenState extends ConsumerState<AddFriendScreen> {
           type: GroupType.direct,
           myName: me?.name ?? user?.displayName ?? 'Me',
           myUpiId: me?.upiId,
-          guests: [(name: name, email: email.isEmpty ? null : email)],
+          guests: [NewPerson(name: name, email: email.isEmpty ? null : email)],
         );
     if (!mounted) return;
     setState(() {
@@ -89,6 +90,15 @@ class _AddFriendScreenState extends ConsumerState<AddFriendScreen> {
     final name = _name.text.trim();
     if (guestId != null && name.isNotEmpty) {
       final email = _email.text.trim();
+      // A request sent to a wrong email is taken back.
+      final before = g.people.where((p) => p.id == guestId).firstOrNull;
+      if (before?.email != null &&
+          before!.email!.toLowerCase() != email.toLowerCase()) {
+        await ref
+            .read(friendRepositoryProvider)
+            .withdrawRequest(g.id, before)
+            .catchError((Object _) {});
+      }
       await ref
           .read(sharedRepositoryProvider)
           .editGuest(
@@ -183,9 +193,9 @@ class _AddFriendScreenState extends ConsumerState<AddFriendScreen> {
                       listenable: _name,
                       builder: (context, _) => Text(
                         'Not on PaisaPal? You can still split with $shownName '
-                        'by name. If $shownName later signs in with this Google '
-                        'email and uses your code, the app asks "Is this you?" '
-                        'and everything you recorded moves to their account.',
+                        'by name. When $shownName signs in with this Google '
+                        'email, they get your request and your bills with '
+                        'them carry over.',
                         style: mukta(16, FontWeight.w400),
                       ),
                     ),

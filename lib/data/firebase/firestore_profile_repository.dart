@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../domain/shared_repositories.dart';
+import 'email_key.dart';
 
 /// users/{uid}: private to the user (see firebase/firestore.rules).
 class FirestoreProfileRepository implements ProfileRepository {
@@ -32,6 +33,7 @@ class FirestoreProfileRepository implements ProfileRepository {
         for (final MapEntry(:key, :value) in archived.entries)
           if (value is Timestamp) '$key': value.toDate().toUtc(),
       },
+      findable: data['findable'] != false,
     );
   }
 
@@ -71,5 +73,40 @@ class FirestoreProfileRepository implements ProfileRepository {
   @override
   Future<void> saveBackupKey(String key) async {
     await _me?.set({'backupKey': key}, SetOptions(merge: true));
+  }
+
+  /// directory/{key of my email}. Null without a verified email.
+  DocumentReference<Map<String, dynamic>>? get _entry {
+    final user = _auth.currentUser;
+    final email = user?.email ?? '';
+    if (user == null || email.isEmpty || !user.emailVerified) return null;
+    return _db.collection('directory').doc(emailKey(email));
+  }
+
+  @override
+  Future<void> setFindable(bool findable) async {
+    // The entry goes first, so "off" is never shown while I can be found.
+    if (!findable) await _entry?.delete();
+    await _me?.set({'findable': findable}, SetOptions(merge: true));
+    if (findable) {
+      final profile = await load();
+      if (profile != null) await updateDirectory(profile);
+    }
+  }
+
+  @override
+  Future<void> updateDirectory(Profile profile) async {
+    final entry = _entry;
+    final uid = _auth.currentUser?.uid;
+    if (entry == null || uid == null) return;
+    final now = (await entry.get()).data();
+    if (!profile.findable) {
+      if (now != null) await entry.delete();
+      return;
+    }
+    final typed = profile.name.trim();
+    final name = typed.length > 60 ? typed.substring(0, 60) : typed;
+    if (name.isEmpty || (now?['name'] == name && now?['uid'] == uid)) return;
+    await entry.set({'uid': uid, 'name': name});
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/money.dart';
 import '../data/firebase/firebase_auth_repository.dart';
+import '../data/firebase/firestore_friend_repository.dart';
 import '../data/firebase/firestore_profile_repository.dart';
 import '../data/firebase/firestore_shared_repository.dart';
 import '../data/shared_sync.dart';
@@ -22,6 +23,10 @@ final profileRepositoryProvider = Provider<ProfileRepository>(
 
 final sharedRepositoryProvider = Provider<SharedRepository>(
   (ref) => FirestoreSharedRepository(),
+);
+
+final friendRepositoryProvider = Provider<FriendRepository>(
+  (ref) => FirestoreFriendRepository(),
 );
 
 /// Opens UPI apps and WhatsApp. Tests replace it.
@@ -176,6 +181,8 @@ class FriendBalance {
     required this.groupId,
     this.upiId,
     this.isGuest = false,
+    this.email,
+    this.uid,
     this.directGroupId,
     this.parts = const [],
   });
@@ -195,6 +202,12 @@ class FriendBalance {
   final String groupId;
   final String? upiId;
   final bool isGuest;
+
+  /// For a guest: the email they were added with, if any.
+  final String? email;
+
+  /// Their account, for a member or a guest found on PaisaPal.
+  final String? uid;
 
   /// Our one-to-one split, if there is one.
   final String? directGroupId;
@@ -276,7 +289,11 @@ final friendsOverviewProvider = Provider<AsyncValue<FriendsOverview>>((ref) {
 List<FriendBalance> _friends(List<GroupSummary> groups) {
   final parts = <String, Map<String, int>>{};
   final ids = <String, Map<String, String>>{}; // key → groupId → personId
-  final info = <String, ({String name, String? upiId, bool guest})>{};
+  final info =
+      <
+        String,
+        ({String name, String? upiId, bool guest, String? email, String? uid})
+      >{};
   final direct = <String, String>{};
   final byId = {for (final s in groups) s.group.id: s};
 
@@ -296,6 +313,8 @@ List<FriendBalance> _friends(List<GroupSummary> groups) {
         name: s.group.nameOf(id),
         upiId: s.group.memberInfo[id]?.upiId,
         guest: guest,
+        email: s.group.guests[id]?.email,
+        uid: guest ? s.group.guestUids[id] : id,
       );
     }
   }
@@ -342,6 +361,8 @@ List<FriendBalance> _friends(List<GroupSummary> groups) {
         groupId: settleIn,
         upiId: info[key]!.upiId,
         isGuest: info[key]!.guest,
+        email: info[key]!.email,
+        uid: info[key]!.uid,
         directGroupId: directId,
         parts: [
           for (final e in ordered)
@@ -376,3 +397,115 @@ final sharedSyncProvider = Provider<void>((ref) {
   )..start();
   ref.onDispose(sync.stop);
 });
+
+/// Requests waiting for my answer. One for a group I already joined as that
+/// guest (with a code, say) is left out.
+final requestsProvider = StreamProvider<List<FriendRequest>>((ref) {
+  final user = ref.watch(currentUserProvider).value;
+  if (user == null) return Stream.value(const []);
+  return ref.watch(friendRepositoryProvider).watchRequests();
+});
+
+final openRequestsProvider = Provider<List<FriendRequest>>((ref) {
+  final groups = {
+    for (final g in ref.watch(groupsProvider).value ?? const <SharedGroup>[])
+      g.id: g,
+  };
+  return [
+    for (final r in ref.watch(requestsProvider).value ?? const [])
+      if (groups[r.groupId]?.claims.containsKey(r.guestId) != true) r,
+  ];
+});
+
+/// What to say under someone who has not joined.
+String guestNote({required bool found}) =>
+    found ? 'Request sent' : 'Not on PaisaPal yet';
+
+/// While signed in: keeps my entry in the directory right, and sends requests
+/// to people I added by email or found, with the number of bills waiting.
+/// Watched by the app root; tests replace it unless they are about it.
+final friendSyncProvider = Provider<void>((ref) {
+  final user = ref.watch(currentUserProvider).value;
+  if (user == null) return;
+
+  // Failures (offline, say) are tried again the next time the app opens.
+  void quietly(Future<void> Function() job, [void Function()? failed]) {
+    job().catchError((Object _) => failed?.call());
+  }
+
+  ref.listen(profileProvider, fireImmediately: true, (_, next) {
+    final profile = next.value;
+    if (profile == null || next.isLoading) return;
+    quietly(() => ref.read(profileRepositoryProvider).updateDirectory(profile));
+  });
+
+  // group and guest → what was last sent, so nothing is sent twice.
+  final sent = <String, String>{};
+  void send(SharedGroup g, List<SharedExpense> expenses) {
+    for (final p in g.people) {
+      if (!p.isGuest || (p.uid == null && p.email == null)) continue;
+      final bills = billsWith(expenses, p.id);
+      final key = '${g.id}.${p.id}';
+      final value = '${p.uid} ${p.email} $bills ${g.name}';
+      if (sent[key] == value) continue;
+      sent[key] = value;
+      quietly(
+        () => ref
+            .read(friendRepositoryProvider)
+            .keepRequest(
+              group: g,
+              guest: p,
+              bills: bills,
+              create: g.createdBy == user.uid,
+            ),
+        () => sent.remove(key),
+      );
+    }
+  }
+
+  final watching =
+      <String, ProviderSubscription<AsyncValue<List<SharedExpense>>>>{};
+  ref.listen(groupsProvider, fireImmediately: true, (_, next) {
+    for (final g in next.value ?? const <SharedGroup>[]) {
+      if (ref.read(groupExpensesProvider(g.id)).value case final expenses?) {
+        send(g, expenses);
+      }
+      watching[g.id] ??= ref.listen(groupExpensesProvider(g.id), (_, e) {
+        final group = ref
+            .read(groupsProvider)
+            .value
+            ?.where((x) => x.id == g.id)
+            .firstOrNull;
+        final expenses = e.value;
+        if (group != null && expenses != null) send(group, expenses);
+      });
+    }
+  });
+});
+
+/// Adds someone to a group I am in and sends their request. The creator's
+/// phone would do it too; this covers a member who did not make the group.
+Future<void> addToGroup(WidgetRef ref, String groupId, NewPerson person) async {
+  final repo = ref.read(friendRepositoryProvider);
+  final group = ref.read(groupProvider(groupId)).value;
+  final guestId = await ref
+      .read(sharedRepositoryProvider)
+      .addGuest(groupId, person);
+  if (group == null || (person.uid == null && person.email == null)) return;
+  try {
+    await repo.keepRequest(
+      group: group,
+      guest: Person(
+        id: guestId,
+        name: person.name,
+        isGuest: true,
+        email: person.email,
+        uid: person.uid,
+      ),
+      bills: 0,
+      create: true,
+    );
+  } catch (_) {
+    // They are in the group; the group's code still works.
+  }
+}

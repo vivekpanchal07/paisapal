@@ -18,6 +18,7 @@ class PaisaPalApp extends ConsumerWidget {
     ref.watch(smsCatchUpProvider);
     ref.watch(budgetAlertsProvider);
     ref.watch(sharedSyncProvider);
+    ref.watch(friendSyncProvider);
     ref.watch(autoBackupProvider);
     final covered = ref.watch(appLockProvider.select((s) => s.covered));
     return MaterialApp.router(

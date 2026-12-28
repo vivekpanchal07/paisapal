@@ -70,6 +70,7 @@ class FakeProfile implements ProfileRepository {
         upiId: upiId,
         backupKey: profile?.backupKey,
         archived: profile?.archived ?? const {},
+        findable: profile?.findable ?? true,
       );
 
   @override
@@ -78,6 +79,7 @@ class FakeProfile implements ProfileRepository {
     upiId: profile?.upiId,
     backupKey: key,
     archived: profile?.archived ?? const {},
+    findable: profile?.findable ?? true,
   );
 
   @override
@@ -93,7 +95,98 @@ class FakeProfile implements ProfileRepository {
       upiId: profile?.upiId,
       backupKey: profile?.backupKey,
       archived: archived,
+      findable: profile?.findable ?? true,
     );
+  }
+
+  /// What the directory would hold for me; null when I cannot be found.
+  String? listedAs;
+
+  @override
+  Future<void> setFindable(bool findable) async {
+    profile = Profile(
+      name: profile?.name ?? '',
+      upiId: profile?.upiId,
+      backupKey: profile?.backupKey,
+      archived: profile?.archived ?? const {},
+      findable: findable,
+    );
+    await updateDirectory(profile!);
+  }
+
+  @override
+  Future<void> updateDirectory(Profile profile) async =>
+      listedAs = profile.findable ? profile.name : null;
+}
+
+/// The directory and requests, kept in memory. [shared] is where accepting
+/// joins.
+class FakeFriends implements FriendRepository {
+  FakeFriends(this.shared, {this.people = const {}, this.requests = const []});
+
+  final InMemoryShared shared;
+
+  /// email → who has it.
+  final Map<String, FoundFriend> people;
+  List<FriendRequest> requests;
+  final _changed = StreamController<List<FriendRequest>>.broadcast();
+
+  /// Requests I sent: "groupId.guestId" → bills.
+  final sent = <String, int>{};
+  final withdrawn = <String>[];
+  final dismissed = <String>[];
+  bool offline = false;
+
+  @override
+  Future<FoundFriend?> find(String email) async =>
+      offline ? throw StateError('offline') : people[email.toLowerCase()];
+
+  @override
+  Stream<List<FriendRequest>> watchRequests() async* {
+    yield requests;
+    yield* _changed.stream;
+  }
+
+  @override
+  Future<void> keepRequest({
+    required SharedGroup group,
+    required Person guest,
+    required int bills,
+    required bool create,
+  }) async {
+    final key = '${group.id}.${guest.id}';
+    if (create || sent.containsKey(key)) sent[key] = bills;
+  }
+
+  @override
+  Future<void> withdrawRequest(String groupId, Person guest) async {
+    withdrawn.add('$groupId.${guest.id}');
+    sent.remove('$groupId.${guest.id}');
+  }
+
+  void _remove(FriendRequest r) =>
+      _changed.add(requests = [...requests]..remove(r));
+
+  @override
+  Future<SharedGroup> accept(FriendRequest request) async {
+    if (offline) throw StateError('offline');
+    final group = await shared.join(
+      InvitePreview(
+        code: '',
+        groupId: request.groupId,
+        groupName: request.groupName,
+        createdByName: request.fromName,
+        guestId: request.guestId,
+      ),
+    );
+    _remove(request);
+    return group;
+  }
+
+  @override
+  Future<void> dismiss(FriendRequest request) async {
+    dismissed.add(request.groupId);
+    _remove(request);
   }
 }
 
@@ -153,6 +246,7 @@ class InMemoryShared implements SharedRepository {
     List<String>? memberIds,
     Map<String, ({String name, String? upiId})>? memberInfo,
     Map<String, ({String name, String? email})>? guests,
+    Map<String, String>? guestUids,
     Map<String, String>? claims,
   }) => SharedGroup(
     id: g.id,
@@ -162,6 +256,7 @@ class InMemoryShared implements SharedRepository {
     createdBy: g.createdBy,
     memberInfo: memberInfo ?? g.memberInfo,
     guests: guests ?? g.guests,
+    guestUids: guestUids ?? g.guestUids,
     claims: claims ?? g.claims,
   );
 
@@ -171,8 +266,9 @@ class InMemoryShared implements SharedRepository {
     required GroupType type,
     required String myName,
     String? myUpiId,
-    List<({String name, String? email})> guests = const [],
+    List<NewPerson> guests = const [],
   }) async {
+    final ids = {for (final x in guests) _id('g_'): x};
     final g = SharedGroup(
       id: _id('group'),
       name: name.trim(),
@@ -181,7 +277,11 @@ class InMemoryShared implements SharedRepository {
       createdBy: uid,
       memberInfo: {uid: (name: myName, upiId: myUpiId)},
       guests: {
-        for (final x in guests) _id('g_'): (name: x.name, email: x.email),
+        for (final MapEntry(:key, value: x) in ids.entries)
+          key: (name: x.name, email: x.email),
+      },
+      guestUids: {
+        for (final MapEntry(:key, value: x) in ids.entries) key: ?x.uid,
       },
     );
     groups[g.id] = g;
@@ -201,16 +301,13 @@ class InMemoryShared implements SharedRepository {
   }
 
   @override
-  Future<String> addGuest(
-    String groupId, {
-    required String name,
-    String? email,
-  }) async {
+  Future<String> addGuest(String groupId, NewPerson person) async {
     final id = _id('g_');
     final g = groups[groupId]!;
     groups[groupId] = _copy(
       g,
-      guests: {...g.guests, id: (name: name, email: email)},
+      guests: {...g.guests, id: (name: person.name, email: person.email)},
+      guestUids: {...g.guestUids, id: ?person.uid},
     );
     _notify();
     return id;

@@ -48,6 +48,7 @@ class Profile {
     this.upiId,
     this.backupKey,
     this.archived = const {},
+    this.findable = true,
   });
 
   final String name;
@@ -59,6 +60,9 @@ class Profile {
   /// Groups and one-to-one splits I archived: groupId → when (UTC). Only I
   /// see this; the group itself is unchanged.
   final Map<String, DateTime> archived;
+
+  /// "Friends can find me" (design 41): on unless I turned it off.
+  final bool findable;
 }
 
 abstract interface class ProfileRepository {
@@ -70,6 +74,82 @@ abstract interface class ProfileRepository {
 
   /// Archives [groupId] for me at [at], or unarchives it when [at] is null.
   Future<void> setArchived(String groupId, DateTime? at);
+
+  /// Remembers the "Friends can find me" switch and, at once, adds or removes
+  /// my entry in the directory.
+  Future<void> setFindable(bool findable);
+
+  /// Brings my directory entry in line with [profile].
+  Future<void> updateDirectory(Profile profile);
+}
+
+/// Someone on PaisaPal, found by their exact email.
+class FoundFriend {
+  const FoundFriend({
+    required this.uid,
+    required this.name,
+    required this.email,
+  });
+
+  final String uid;
+  final String name;
+  final String email;
+}
+
+/// Someone added me to a group or a one-to-one split (design 39).
+class FriendRequest {
+  const FriendRequest({
+    required this.box,
+    required this.groupId,
+    required this.groupName,
+    required this.isDirect,
+    required this.guestId,
+    required this.fromName,
+    required this.fromEmail,
+    this.fromUid = '',
+    this.bills = 0,
+  });
+
+  /// Where it was filed: under my uid or my email.
+  final String box;
+  final String groupId;
+  final String groupName;
+  final bool isDirect;
+
+  /// The guest I was added as.
+  final String guestId;
+  final String fromUid;
+  final String fromName;
+  final String fromEmail;
+
+  /// Bills already recorded with me.
+  final int bills;
+}
+
+/// Finding friends by email, and the requests they answer.
+abstract interface class FriendRepository {
+  /// Null when nobody findable has this email.
+  Future<FoundFriend?> find(String email);
+
+  /// Requests for me, without the ones I answered "Not now".
+  Stream<List<FriendRequest>> watchRequests();
+
+  /// Makes sure [guest] has my request to join [group], with [bills]
+  /// recorded so far. Sends a new one only when [create] is true. Leaves
+  /// alone one that was dismissed or that another member sent.
+  Future<void> keepRequest({
+    required SharedGroup group,
+    required Person guest,
+    required int bills,
+    required bool create,
+  });
+
+  /// Takes back my request to [guest], whose email is being changed.
+  Future<void> withdrawRequest(String groupId, Person guest);
+
+  /// Joins as the guest I was added as.
+  Future<SharedGroup> accept(FriendRequest request);
+  Future<void> dismiss(FriendRequest request);
 }
 
 /// What an invite shows before joining.
@@ -106,15 +186,13 @@ abstract interface class SharedRepository {
     required GroupType type,
     required String myName,
     String? myUpiId,
-    List<({String name, String? email})> guests = const [],
+    List<NewPerson> guests = const [],
   });
 
-  /// Adds someone not on PaisaPal. Returns their person id.
-  Future<String> addGuest(
-    String groupId, {
-    required String name,
-    String? email,
-  });
+  /// Adds someone who has not joined. Returns their person id.
+  Future<String> addGuest(String groupId, NewPerson person);
+
+  /// A changed email drops the account the old one was found with.
   Future<void> editGuest(
     String groupId,
     String guestId, {

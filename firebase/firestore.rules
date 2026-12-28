@@ -31,9 +31,95 @@ service cloud.firestore {
       return after.diff(before).affectedKeys();
     }
 
+    // My verified email in the form the directory and requests are filed under.
+    // An unverified email gives none.
+    function myEmailKey() {
+      return request.auth.token.email_verified == true
+        ? emailKey(request.auth.token.email) : '';
+    }
+
+    function emailKey(email) {
+      return hashing.sha256(email.lower()).toHexString().lower();
+    }
+
+    // A guest who is me: added by my account, or with my verified email.
+    function isMe(guest) {
+      return guest.get('uid', '') == me()
+        || (guest.get('email', '') is string
+            && guest.get('email', '') != ''
+            && emailKey(guest.email) == myEmailKey());
+    }
+
     // ---- Users: private to each user -----------------------------------
     match /users/{userId} {
       allow read, write: if signedIn() && me() == userId;
+    }
+
+    // ---- Directory: find someone by their exact email -------------------
+    // Filed under a hash of the email. Read one, never list them. Only the
+    // owner of that verified email writes or removes it ("Friends can find me").
+    match /directory/{key} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn()
+        && key == myEmailKey()
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == me()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60;
+      allow delete: if signedIn() && key == myEmailKey();
+    }
+
+    // ---- Requests: "Meera added you" ------------------------------------
+    // One per group in the box of the person added: their uid, or their email
+    // key when they were added by email only (they may not have an account).
+    match /requests/{box}/from/{gid} {
+      function forMe() {
+        return box == me() || box == myEmailKey();
+      }
+
+      function validRequest(r) {
+        let g = groupDoc(gid);
+        return me() in g.memberIds
+          && r.keys().hasAll(
+               ['groupName', 'type', 'guestId', 'fromUid', 'fromName',
+                'fromEmail', 'bills', 'dismissed'])
+          && r.keys().hasOnly(
+               ['groupName', 'type', 'guestId', 'fromUid', 'fromName',
+                'fromEmail', 'bills', 'dismissed'])
+          && r.type == g.type
+          && r.groupName is string && r.groupName.size() <= 60
+          // From me, with my real email, so nobody can pose as someone else.
+          && r.fromUid == me()
+          && emailKey(r.fromEmail) == myEmailKey()
+          && r.fromName is string && r.fromName.size() <= 60
+          && r.bills is int && r.bills >= 0
+          && r.dismissed == false
+          // Only to someone added to this group and not yet in it.
+          && r.guestId in g.guests
+          && !(r.guestId in g.claims)
+          && (box == g.guests[r.guestId].get('uid', '')
+              || box == emailKey(g.guests[r.guestId].email));
+      }
+
+      // A missing one may be asked for, so the app knows to send it.
+      allow get: if signedIn()
+        && (resource == null || resource.data.fromUid == me() || forMe());
+      allow list: if signedIn() && forMe();
+      allow create: if signedIn() && validRequest(request.resource.data);
+      // The sender keeps the name and number of bills right; after "Not now"
+      // it stays put. The person it is for can only say "Not now".
+      allow update: if signedIn()
+        && ((resource.data.fromUid == me()
+              && resource.data.dismissed == false
+              && validRequest(request.resource.data))
+            || (forMe()
+              && changed(resource.data, request.resource.data)
+                   .hasOnly(['dismissed'])
+              && request.resource.data.dismissed == true));
+      allow delete: if signedIn()
+        && (forMe() || resource.data.fromUid == me());
     }
 
     // ---- Invites --------------------------------------------------------
@@ -86,7 +172,7 @@ service cloud.firestore {
               || after.guests.keys().toSet() == before.guests.keys().toSet());
       }
 
-      // A member taking over a guest added with their verified email. The
+      // A member taking over a guest added as them (see isMe). The
       // request names the guest in lastClaim; exactly that one claim is added.
       function claimGuest() {
         let before = resource.data;
@@ -100,10 +186,26 @@ service cloud.firestore {
           && !(guestId in before.claims)
           && guestId in before.guests
           && after.claims[guestId] == me()
-          && request.auth.token.email_verified == true
-          && before.guests[guestId].get('email', '') != ''
-          && before.guests[guestId].email.lower()
-               == request.auth.token.email.lower();
+          && isMe(before.guests[guestId]);
+      }
+
+      // Accepting a request: a member added me by my account or email, so no
+      // code is needed. I join and take over that guest in the same write.
+      function joinAsGuest() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let guestId = after.get('lastClaim', '');
+        return !(me() in before.memberIds)
+          && (before.type != 'direct' || before.memberIds.size() == 1)
+          && guestId in before.guests
+          && !(guestId in before.claims)
+          && isMe(before.guests[guestId])
+          && after.memberIds == before.memberIds.concat([me()])
+          && changed(before.claims, after.claims) == [guestId].toSet()
+          && after.claims[guestId] == me()
+          && changed(before, after).hasOnly(
+               ['memberIds', 'memberInfo', 'claims', 'lastClaim'])
+          && changed(before.memberInfo, after.memberInfo).hasOnly([me()]);
       }
 
       // Someone not yet in the group joining with a valid code: adds only
@@ -155,7 +257,8 @@ service cloud.firestore {
         && (request.resource.data.type != 'direct'
             || request.resource.data.guests.size() == 1);
       allow update: if signedIn()
-        && (memberEdit() || claimGuest() || joinWithInvite() || joinDirect());
+        && (memberEdit() || claimGuest() || joinAsGuest() || joinWithInvite()
+            || joinDirect());
       allow delete: if false;
 
       // ---- Expenses -----------------------------------------------------

@@ -38,6 +38,7 @@ List<Override> testOverrides({
   SignedInUser? user,
   InMemoryShared? shared,
   FakeProfile? profile,
+  FakeFriends? friends,
   FakeBackup? backup,
   FakeLaunchers? launchers,
   FakeLockBridge? lockBridge,
@@ -51,6 +52,10 @@ List<Override> testOverrides({
   budgetAlertsProvider.overrideWithValue(null),
   autoBackupProvider.overrideWithValue(null),
   if (!sync) sharedSyncProvider.overrideWithValue(null),
+  if (friends == null) friendSyncProvider.overrideWithValue(null),
+  friendRepositoryProvider.overrideWithValue(
+    friends ?? FakeFriends(shared ?? InMemoryShared(uid: 'vivek')),
+  ),
   clockProvider.overrideWithValue(() => fakeNow),
   phoneInfoProvider.overrideWith((ref) async => phone),
   cancelNotificationProvider.overrideWithValue(

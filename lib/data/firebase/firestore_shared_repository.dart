@@ -41,7 +41,7 @@ class FirestoreSharedRepository implements SharedRepository {
         .where('memberIds', arrayContains: uid)
         .snapshots()
         .map(
-          (s) => [for (final d in s.docs) _group(d.id, d.data())]
+          (s) => [for (final d in s.docs) firestoreGroup(d.id, d.data())]
             ..sort(
               (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
             ),
@@ -52,7 +52,7 @@ class FirestoreSharedRepository implements SharedRepository {
   Stream<SharedGroup?> watchGroup(String groupId) => _groups
       .doc(groupId)
       .snapshots()
-      .map((d) => d.exists ? _group(d.id, d.data()!) : null);
+      .map((d) => d.exists ? firestoreGroup(d.id, d.data()!) : null);
 
   @override
   Stream<List<SharedExpense>> watchExpenses(String groupId) => _groups
@@ -80,7 +80,7 @@ class FirestoreSharedRepository implements SharedRepository {
     required GroupType type,
     required String myName,
     String? myUpiId,
-    List<({String name, String? email})> guests = const [],
+    List<NewPerson> guests = const [],
   }) async {
     final uid = _uid;
     final ref = _groups.doc();
@@ -93,18 +93,21 @@ class FirestoreSharedRepository implements SharedRepository {
       'memberInfo': {
         uid: {'name': myName, 'upiId': myUpiId},
       },
-      'guests': {
-        for (final g in guests)
-          _guestId(): {'name': g.name.trim(), 'email': _email(g.email)},
-      },
+      'guests': {for (final g in guests) _guestId(): _guestData(g)},
       'claims': <String, String>{},
     };
     await ref.set(data);
-    return _group(ref.id, {...data, 'createdAt': Timestamp.now()});
+    return firestoreGroup(ref.id, {...data, 'createdAt': Timestamp.now()});
   }
 
   String _guestId() =>
       'g_${List.generate(10, (_) => _random.nextInt(36).toRadixString(36)).join()}';
+
+  static Map<String, dynamic> _guestData(NewPerson p) => {
+    'name': p.name.trim(),
+    'email': _email(p.email),
+    'uid': ?p.uid,
+  };
 
   static String? _email(String? e) {
     final t = e?.trim().toLowerCase() ?? '';
@@ -112,15 +115,9 @@ class FirestoreSharedRepository implements SharedRepository {
   }
 
   @override
-  Future<String> addGuest(
-    String groupId, {
-    required String name,
-    String? email,
-  }) async {
+  Future<String> addGuest(String groupId, NewPerson person) async {
     final id = _guestId();
-    await _groups.doc(groupId).update({
-      'guests.$id': {'name': name.trim(), 'email': _email(email)},
-    });
+    await _groups.doc(groupId).update({'guests.$id': _guestData(person)});
     return id;
   }
 
@@ -130,9 +127,19 @@ class FirestoreSharedRepository implements SharedRepository {
     String guestId, {
     required String name,
     String? email,
-  }) => _groups.doc(groupId).update({
-    'guests.$guestId': {'name': name.trim(), 'email': _email(email)},
-  });
+  }) async {
+    final ref = _groups.doc(groupId);
+    final old = ((await ref.get()).data()?['guests'] as Map?)?[guestId] as Map?;
+    await ref.update({
+      'guests.$guestId': _guestData(
+        NewPerson(
+          name: name,
+          email: email,
+          uid: old?['email'] == _email(email) ? (old?['uid'] as String?) : null,
+        ),
+      ),
+    });
+  }
 
   @override
   Future<void> renameGroup(String groupId, String name) =>
@@ -148,7 +155,7 @@ class FirestoreSharedRepository implements SharedRepository {
     final myName =
         (data['memberInfo'] as Map?)?[uid]?['name'] as String? ?? 'A friend';
     // A friend code names the guest the friend was added as.
-    final g = _group(groupId, data);
+    final g = firestoreGroup(groupId, data);
     final guestId =
         g.isDirect &&
             g.memberIds.length == 1 &&
@@ -221,7 +228,7 @@ class FirestoreSharedRepository implements SharedRepository {
       if (invite.guestId case final g?) ...{'claims.$g': uid, 'lastClaim': g},
     });
     final d = await ref.get();
-    return _group(d.id, d.data()!);
+    return firestoreGroup(d.id, d.data()!);
   }
 
   @override
@@ -314,36 +321,6 @@ class FirestoreSharedRepository implements SharedRepository {
 
   // ---- Mapping ------------------------------------------------------------
 
-  static SharedGroup _group(String id, Map<String, dynamic> d) {
-    final info = (d['memberInfo'] as Map?) ?? const {};
-    final guests = (d['guests'] as Map?) ?? const {};
-    final claims = (d['claims'] as Map?) ?? const {};
-    return SharedGroup(
-      id: id,
-      name: d['name'] as String? ?? '',
-      type: d['type'] == 'direct' ? GroupType.direct : GroupType.group,
-      memberIds: [for (final m in (d['memberIds'] as List? ?? const [])) '$m'],
-      createdBy: d['createdBy'] as String? ?? '',
-      memberInfo: {
-        for (final MapEntry(:key, :value) in info.entries)
-          '$key': (
-            name: (value as Map?)?['name'] as String? ?? 'Friend',
-            upiId: value?['upiId'] as String?,
-          ),
-      },
-      guests: {
-        for (final MapEntry(:key, :value) in guests.entries)
-          '$key': (
-            name: (value as Map?)?['name'] as String? ?? 'Friend',
-            email: value?['email'] as String?,
-          ),
-      },
-      claims: {
-        for (final MapEntry(:key, :value) in claims.entries) '$key': '$value',
-      },
-    );
-  }
-
   static DateTime _date(Object? t) =>
       t is Timestamp ? t.toDate().toUtc() : DateTime.now().toUtc();
 
@@ -387,5 +364,40 @@ class FirestoreSharedRepository implements SharedRepository {
     method: d['method'] == 'cash' ? SettleMethod.cash : SettleMethod.upi,
     createdBy: d['createdBy'] as String? ?? '',
     deleted: d['deleted'] == true,
+  );
+}
+
+/// A groups/{id} document as the app's own type. Only for lib/data/firebase.
+SharedGroup firestoreGroup(String id, Map<String, dynamic> d) {
+  final info = (d['memberInfo'] as Map?) ?? const {};
+  final guests = (d['guests'] as Map?) ?? const {};
+  final claims = (d['claims'] as Map?) ?? const {};
+  return SharedGroup(
+    id: id,
+    name: d['name'] as String? ?? '',
+    type: d['type'] == 'direct' ? GroupType.direct : GroupType.group,
+    memberIds: [for (final m in (d['memberIds'] as List? ?? const [])) '$m'],
+    createdBy: d['createdBy'] as String? ?? '',
+    memberInfo: {
+      for (final MapEntry(:key, :value) in info.entries)
+        '$key': (
+          name: (value as Map?)?['name'] as String? ?? 'Friend',
+          upiId: value?['upiId'] as String?,
+        ),
+    },
+    guests: {
+      for (final MapEntry(:key, :value) in guests.entries)
+        '$key': (
+          name: (value as Map?)?['name'] as String? ?? 'Friend',
+          email: value?['email'] as String?,
+        ),
+    },
+    guestUids: {
+      for (final MapEntry(:key, :value) in guests.entries)
+        if ((value as Map?)?['uid'] case final String uid) '$key': uid,
+    },
+    claims: {
+      for (final MapEntry(:key, :value) in claims.entries) '$key': '$value',
+    },
   );
 }

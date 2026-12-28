@@ -1,6 +1,7 @@
 // Tests for firebase/firestore.rules. Run from this folder: npm test
 // (starts the Firestore emulator, runs these, stops it).
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import {
   assertFails,
@@ -20,6 +21,9 @@ import {
 } from 'firebase/firestore';
 
 let env;
+
+// Where someone's email is filed: the app makes the same key.
+const key = (email) => createHash('sha256').update(email.toLowerCase()).digest('hex');
 
 const now = () => Timestamp.now();
 const inDays = (d) => Timestamp.fromMillis(Date.now() + d * 86400000);
@@ -303,5 +307,125 @@ describe('expenses and settlements', () => {
     await assertFails(setDoc(doc(aarav(), 'groups/g1/settlements/s4'), s({ method: 'cheque' })));
     await assertFails(setDoc(doc(diya(), 'groups/g1/settlements/s5'), s({ createdBy: 'diya' })));
     await assertFails(deleteDoc(doc(aarav(), 'groups/g1/settlements/s1')));
+  });
+});
+
+describe('finding a friend by email', () => {
+  const entry = (o = {}) => ({ uid: 'aarav', name: 'Aarav Sharma', ...o });
+
+  test('each person files only their own verified email', async () => {
+    const mine = `directory/${key('aarav@gmail.com')}`;
+    await assertSucceeds(setDoc(doc(aarav(), mine), entry()));
+    await assertSucceeds(setDoc(doc(aarav(), mine), entry({ name: 'Aarav' })));
+    await assertFails(setDoc(doc(vivek(), mine), entry({ uid: 'vivek' })));
+    await assertFails(setDoc(doc(aarav(), mine), entry({ uid: 'vivek' })));
+    await assertFails(setDoc(doc(aarav(), mine), entry({ email: 'aarav@gmail.com' })));
+    await assertFails(setDoc(doc(aarav(), mine), entry({ name: '' })));
+    // Capitals in the Google email do not matter; an unverified email does.
+    const diyas = `directory/${key('diya@gmail.com')}`;
+    await assertFails(setDoc(doc(mallory(), diyas), entry({ uid: 'mallory' })));
+    await assertSucceeds(setDoc(doc(diya(), diyas), entry({ uid: 'diya', name: 'Diya' })));
+  });
+
+  test('anyone signed in looks up one email; nobody lists them', async () => {
+    const mine = `directory/${key('aarav@gmail.com')}`;
+    await seed((db) => setDoc(doc(db, mine), entry()));
+    await assertSucceeds(getDoc(doc(vivek(), mine)));
+    await assertSucceeds(getDoc(doc(vivek(), `directory/${key('no@one.com')}`)));
+    await assertFails(getDoc(doc(nobody(), mine)));
+    await assertFails(getDocs(collection(vivek(), 'directory')));
+    await assertFails(deleteDoc(doc(vivek(), mine)));
+    await assertSucceeds(deleteDoc(doc(aarav(), mine)));
+  });
+});
+
+describe('friend requests', () => {
+  const diyaBox = `requests/${key('diya@gmail.com')}/from`;
+  const request = (o = {}) => ({
+    groupName: 'Goa trip', type: 'group', guestId: 'g_diya', fromUid: 'vivek', fromName: 'Vivek',
+    fromEmail: 'vivek@gmail.com', bills: 2, dismissed: false, ...o,
+  });
+  const accept = (uid, guestId) => ({
+    memberIds: arrayUnion(uid), [`memberInfo.${uid}`]: { name: uid }, [`claims.${guestId}`]: uid, lastClaim: guestId,
+  });
+  beforeEach(async () => {
+    await seed((db) => setDoc(doc(db, 'groups/g1'), group({
+      guests: {
+        g_diya: { name: 'Diya', email: 'diya@gmail.com' },
+        g_aarav: { name: 'Aarav', email: null, uid: 'aarav' },
+        g_kabir: { name: 'Kabir', email: null },
+      },
+    })));
+  });
+
+  test('a member sends one to the person they added, by email or account', async () => {
+    await assertSucceeds(getDoc(doc(vivek(), `${diyaBox}/g1`)));
+    await assertSucceeds(setDoc(doc(vivek(), `${diyaBox}/g1`), request()));
+    await assertSucceeds(setDoc(doc(vivek(), `${diyaBox}/g1`), request({ bills: 3 })));
+    await assertSucceeds(setDoc(doc(vivek(), 'requests/aarav/from/g1'), request({ guestId: 'g_aarav' })));
+  });
+
+  test('not to anyone else, not as someone else, not from outside the group', async () => {
+    const aaravBox = `requests/${key('aarav@gmail.com')}/from/g1`;
+    await assertFails(setDoc(doc(vivek(), aaravBox), request()));
+    await assertFails(setDoc(doc(vivek(), 'requests/mallory/from/g1'), request({ guestId: 'g_kabir' })));
+    await assertFails(setDoc(doc(vivek(), `${diyaBox}/g1`), request({ fromEmail: 'boss@gmail.com' })));
+    await assertFails(setDoc(doc(vivek(), `${diyaBox}/g1`), request({ fromUid: 'aarav' })));
+    await assertFails(setDoc(doc(vivek(), `${diyaBox}/g1`), request({ note: 'Rs 2400' })));
+    await assertFails(setDoc(doc(aarav(), `${diyaBox}/g1`), request({ fromUid: 'aarav', fromEmail: 'aarav@gmail.com' })));
+  });
+
+  test('only the person it is for sees it, with a verified email', async () => {
+    await seed((db) => setDoc(doc(db, `${diyaBox}/g1`), request()));
+    await assertSucceeds(getDocs(collection(diya(), diyaBox)));
+    await assertSucceeds(getDocs(collection(diya(), 'requests/diya/from')));
+    await assertFails(getDocs(collection(aarav(), diyaBox)));
+    await assertFails(getDocs(collection(mallory(), diyaBox)));
+    await assertFails(getDocs(collection(nobody(), diyaBox)));
+    // The sender sees their own, but cannot look through the box.
+    await assertSucceeds(getDoc(doc(vivek(), `${diyaBox}/g1`)));
+    await assertFails(getDocs(collection(vivek(), diyaBox)));
+  });
+
+  test('"Not now" sticks: the sender cannot ask again', async () => {
+    await seed((db) => setDoc(doc(db, `${diyaBox}/g1`), request()));
+    await assertFails(updateDoc(doc(diya(), `${diyaBox}/g1`), { bills: 9 }));
+    await assertFails(updateDoc(doc(aarav(), `${diyaBox}/g1`), { dismissed: true }));
+    await assertSucceeds(updateDoc(doc(diya(), `${diyaBox}/g1`), { dismissed: true }));
+    await assertFails(setDoc(doc(vivek(), `${diyaBox}/g1`), request()));
+    await assertFails(deleteDoc(doc(aarav(), `${diyaBox}/g1`)));
+    await assertSucceeds(deleteDoc(doc(diya(), `${diyaBox}/g1`)));
+  });
+
+  test('accepting joins the group as the guest they were added as', async () => {
+    await assertSucceeds(updateDoc(doc(diya(), 'groups/g1'), accept('diya', 'g_diya')));
+    await assertSucceeds(updateDoc(doc(aarav(), 'groups/g1'), accept('aarav', 'g_aarav')));
+    await assertSucceeds(getDoc(doc(diya(), 'groups/g1')));
+  });
+
+  test('nobody else can use it to get in', async () => {
+    await assertFails(updateDoc(doc(mallory(), 'groups/g1'), accept('mallory', 'g_diya')));
+    await assertFails(updateDoc(doc(aarav(), 'groups/g1'), accept('aarav', 'g_diya')));
+    await assertFails(updateDoc(doc(aarav(), 'groups/g1'), accept('aarav', 'g_kabir')));
+    await assertFails(updateDoc(doc(diya(), 'groups/g1'), { ...accept('diya', 'g_diya'), name: 'Hijacked' }));
+    await assertFails(updateDoc(doc(diya(), 'groups/g1'), { memberIds: arrayUnion('diya'), 'memberInfo.diya': { name: 'Diya' } }));
+    await assertFails(updateDoc(doc(diya(), 'groups/g1'), { ...accept('diya', 'g_diya'), memberIds: arrayUnion('diya', 'mallory') }));
+  });
+
+  test('a one-to-one split is accepted once, by the friend', async () => {
+    await seed((db) => setDoc(doc(db, 'groups/d1'), group({
+      name: 'Diya', type: 'direct', guests: { g_diya: { name: 'Diya', email: 'diya@gmail.com' } },
+    })));
+    await assertSucceeds(setDoc(doc(vivek(), `${diyaBox}/d1`), request({ groupName: 'Diya', type: 'direct' })));
+    await assertSucceeds(updateDoc(doc(diya(), 'groups/d1'), accept('diya', 'g_diya')));
+    const diya2 = () => env.authenticatedContext('diya2', { email: 'diya@gmail.com', email_verified: true }).firestore();
+    await assertFails(updateDoc(doc(diya2(), 'groups/d1'), accept('diya2', 'g_diya')));
+    // Once in, no new request for the same person.
+    await assertFails(setDoc(doc(vivek(), `${diyaBox}/d1`), request({ groupName: 'Diya', type: 'direct', bills: 5 })));
+  });
+
+  test('a member added by account can take over that guest', async () => {
+    await seed((db) => updateDoc(doc(db, 'groups/g1'), { memberIds: ['vivek', 'aarav'] }));
+    await assertSucceeds(updateDoc(doc(aarav(), 'groups/g1'), { 'claims.g_aarav': 'aarav', lastClaim: 'g_aarav' }));
   });
 });

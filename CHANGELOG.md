@@ -1,5 +1,12 @@
 # What's new
 
+## 1.2.0 (not released yet)
+
+- Find a friend by their Google email. If they use PaisaPal they get a request in the app; if not, add them by name and the request waits until they sign in.
+- Requests at the top of the Split tab, with Accept and Not now. Bills added before they accept carry over.
+- Add people to a group from your friends, by email or by name.
+- Settings › Privacy › Friends can find me: choose whether someone who types your exact email sees your name.
+
 ## 1.1.1 (not released yet)
 
 - Finds payments missed while the phone kept PaisaPal from running, and adds them to Sort when you open the app. This uses Android's permission to read SMS. Messages are still read only on your phone.

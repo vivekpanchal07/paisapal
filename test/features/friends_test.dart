@@ -245,7 +245,7 @@ void main() {
   testWidgets('adding a friend makes a one-to-one split with a code', (
     tester,
   ) async {
-    await open(tester, '/split/add-friend');
+    await open(tester, '/split/add-friend?name=');
     expect(find.text('Add a friend'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Aarav');
     await tester.pumpAndSettle();
@@ -416,7 +416,7 @@ void main() {
   testWidgets('"Enter their code" on Add a friend opens the code box', (
     tester,
   ) async {
-    await open(tester, '/split/add-friend');
+    await open(tester, '/split/add-friend?name=');
     await scrollTop(tester, find.text('Enter their code'));
     await tester.tap(find.text('Enter their code'));
     await tester.pumpAndSettle();
@@ -508,8 +508,10 @@ void main() {
     shared.seedExpense(bill('e1', 'vivek', {'vivek': 50000, 'aarav': 50000}));
     await open(tester, '/split', textScale: 1.3);
     expect(tester.takeException(), isNull);
+    await scrollTop(tester, find.text('Goa trip'));
     await tester.tap(find.text('Goa trip'));
     await tester.pumpAndSettle();
+    expect(find.text('Hotel'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

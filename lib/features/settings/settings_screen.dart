@@ -341,6 +341,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Text('Privacy', style: baloo(20, 700)),
             const SizedBox(height: 8),
             const _AppLockCard(),
+            const _FindMeCard(),
             const SizedBox(height: 18),
             Text('Excel', style: baloo(20, 700)),
             const SizedBox(height: 8),
@@ -466,6 +467,72 @@ class _AppLockCard extends ConsumerWidget {
                   .showSnackBar(SnackBar(content: Text(message)));
             }
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Design 41: whether someone who types my exact email sees my name. Only
+/// signed in, as there is nothing to find before that.
+class _FindMeCard extends ConsumerStatefulWidget {
+  const _FindMeCard();
+
+  @override
+  ConsumerState<_FindMeCard> createState() => _FindMeCardState();
+}
+
+class _FindMeCardState extends ConsumerState<_FindMeCard> {
+  /// The new value while it is being saved.
+  bool? _saving;
+
+  Future<void> _set(bool on) async {
+    setState(() => _saving = on);
+    try {
+      await ref.read(profileRepositoryProvider).setFindable(on);
+      ref.invalidate(profileProvider);
+      await ref.read(profileProvider.future);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not change this. Check the internet connection and try '
+              'again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(currentUserProvider).value;
+    final profile = ref.watch(profileProvider).value;
+    if (user == null || profile == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: AppCard(
+        child: Material(
+          type: MaterialType.transparency,
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _saving ?? profile.findable,
+            activeTrackColor: AppColors.ink,
+            title: Text(
+              'Friends can find me',
+              style: mukta(17, FontWeight.w700),
+            ),
+            subtitle: Text(
+              'Someone signed in who types your exact email sees your name. '
+              'Nobody can browse or search for people.',
+              style: mukta(14, FontWeight.w400, color: AppColors.mutedText),
+            ),
+            onChanged: _saving != null ? null : _set,
+          ),
         ),
       ),
     );

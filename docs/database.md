@@ -37,24 +37,29 @@ Indexes: `occurred_at`, `(category_id, occurred_at)`, `status`, `reference_no`.
 
 ## Shared (Cloud Firestore, from step 5)
 ```
-users/{uid}                          name, photoUrl?, upiId?, backupKey, archived? {groupId: when}
+users/{uid}                          name, photoUrl?, upiId?, backupKey, archived? {groupId: when}, findable? (absent = true)
 groups/{groupId}                     name, type (group, direct), memberIds[], createdBy, createdAt,
                                      memberInfo {uid: {name, upiId?}},
-                                     guests {guestId: {name, email?}}, claims {guestId: uid},
+                                     guests {guestId: {name, email?, uid?}}, claims {guestId: uid},
                                      lastJoinCode?, lastClaim? (which code or guest the last join or claim used; the rules check them)
 groups/{groupId}/expenses/{id}       title, amountPaise, date, paidBy, shares {personId: paise}, splitMode, createdBy, updatedAt, deleted
 groups/{groupId}/settlements/{id}    from, to, amountPaise, date, method (upi, cash), createdBy, deleted
 invites/{code}                       groupId, groupName, createdBy, createdByName, expiresAt, guestId? (friend codes only)
+directory/{emailKey}                 uid, name
+requests/{uid or emailKey}/from/{groupId}
+                                     groupName, type, guestId, fromUid, fromName, fromEmail, bills, dismissed
 ```
 - **People.** A person in a group is a member (`uid`, signed in) or a guest (`g_…`, someone not on PaisaPal, added by name, with an optional email). `paidBy`, `shares`, `from` and `to` hold person ids, so a guest can pay and owe like anyone else.
 - **A guest joins later.** When someone signs in with a verified Google email that matches a guest's `email`, joins the group with a code and says "Yes, it's me", `claims[guestId]` is set to their `uid`. Everything recorded for the guest then counts as theirs. Old records keep the guest id; the app reads it through `claims`, so nothing has to be rewritten. (Claims are their own map so the rules can check that only the matching verified email claims a guest.)
 - **Invites.** A 6-character code, valid for 7 days. Anyone signed in can read one invite by its code (never list them) to see the group's name and join.
+- **Directory.** `emailKey` is the SHA-256 of the lowercase email. Anyone signed in can read one entry by its exact key, never list them. Only the owner of that verified email writes or deletes it. The app keeps it right on opening and when details change; "Friends can find me" off deletes it.
+- **Requests.** Adding someone by email or from the directory makes them a guest (with their `uid` if found) and files a request in their box: under their `uid`, or their `emailKey` when they have no account yet. Only a member of the group can send one, only to someone who is a guest there, and only with their own real email in it. Only the person it is for can list it. Accepting adds them to `memberIds` and sets `claims[guestId]` in one write; the rules allow it because the guest carries their uid or verified email, so no code is involved. "Not now" sets `dismissed`, which the sender cannot undo. `bills` is a count only, never amounts or titles.
 - **memberInfo** keeps names and UPI ids inside the group, so only the group's members see them. Each member can change only their own entry.
 - **users/{uid}** is private to that user. `backupKey` is the key of their encrypted Drive backup (option A: restoring needs only Google sign-in).
 - **One-to-one splits.** Two friends without a group use a `direct` group. It is made with exactly one guest, the friend, and its `name` is the friend's name as the maker typed it; the app shows each side the other person's name. Its invite is a *friend code*: it carries `guestId`, and joining with it adds the friend as the second and last member and, in the same write, sets `claims[guestId]`, so no email match is needed. No guest can be added to a direct group later. On the Split tab direct groups are listed as friends, not groups.
 - **Archive.** Groups are never deleted. A user can archive a group or a one-to-one split once their own balance there is zero: `users/{uid}.archived[groupId]` holds when. It is private to that user, and the group itself is unchanged. A bill or settle-up dated after that time brings it back; Unarchive removes the entry.
 - Balances are calculated from expenses and settlements, never stored.
-- Security rules, tested on the Firestore emulator (`firebase/`): anyone can sign up, but only people in `memberIds` can read or write a group and what is under it. Joining needs a valid, unexpired invite and adds only yourself. A guest can be claimed only by the user whose verified email matches. A user can read and write only their own `users` document. Payers and shares must be people of the group. Nothing is deleted; expenses and settlements are marked `deleted`.
+- Security rules, tested on the Firestore emulator (`firebase/`): anyone can sign up, but only people in `memberIds` can read or write a group and what is under it. Joining needs a valid, unexpired invite, or being the guest a member added by account or verified email, and adds only yourself. A guest can be claimed only by the user whose verified email matches. A user can read and write only their own `users` document. Payers and shares must be people of the group. Nothing is deleted; expenses and settlements are marked `deleted`.
 - Never store: SMS text, account digits, personal transactions, budgets.
 
 ## Backup (from step 5)

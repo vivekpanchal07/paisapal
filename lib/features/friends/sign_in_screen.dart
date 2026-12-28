@@ -108,7 +108,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   bold: '',
                   text:
                       'Anyone can sign up. Friends only see a group once they '
-                      'join it with your code.',
+                      'join it.',
                 ),
               ],
             ),

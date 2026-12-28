@@ -9,8 +9,9 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/form_parts.dart';
 import '../../domain/shared.dart';
 import '../../platform/launchers.dart';
+import 'add_people_sheet.dart';
 
-/// Design 9. Without [groupId]: make a new group. With it: that group's
+/// Designs 9 and 40. Without [groupId]: make a new group. With it: that group's
 /// people and invite code ("Invite and people" on the group page).
 class NewGroupScreen extends ConsumerStatefulWidget {
   const NewGroupScreen({super.key, this.groupId});
@@ -23,7 +24,7 @@ class NewGroupScreen extends ConsumerStatefulWidget {
 
 class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
   final _name = TextEditingController();
-  final _pending = <({String name, String? email})>[];
+  final _pending = <NewPerson>[];
   String? _code;
   bool _busy = false;
   bool _named = false;
@@ -49,17 +50,26 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
     if (mounted) setState(() => _code = code);
   }
 
-  Future<void> _addPerson() async {
-    final person = await context.push<({String name, String? email})>(
-      '/split/add-person',
+  Future<void> _addPeople(List<Person> people) async {
+    final added = await showAddPeopleSheet(
+      context,
+      already: [
+        for (final p in people)
+          NewPerson(
+            name: p.name,
+            email: p.email,
+            uid: p.isGuest ? p.uid : p.id,
+          ),
+        ..._pending,
+      ],
     );
-    if (person == null || !mounted) return;
-    if (_editing) {
-      await ref
-          .read(sharedRepositoryProvider)
-          .addGuest(widget.groupId!, name: person.name, email: person.email);
-    } else {
-      setState(() => _pending.add(person));
+    if (added == null || added.isEmpty || !mounted) return;
+    if (!_editing) {
+      setState(() => _pending.addAll(added));
+      return;
+    }
+    for (final person in added) {
+      await addToGroup(ref, widget.groupId!, person);
     }
   }
 
@@ -141,17 +151,17 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
                   _PersonRow(
                     name: p.id == uid ? 'You' : p.name,
                     note: p.isGuest
-                        ? 'Not on PaisaPal yet · '
-                              '${p.email == null ? 'no email' : 'links to ${_hide(p.email!)}'}'
+                        ? _guestLine(guestNote(found: p.uid != null), p.email)
                         : (p.id == uid ? null : 'On PaisaPal'),
                     first: i == 0,
                   ),
                 for (final p in _pending)
                   _PersonRow(
                     name: p.name,
-                    note:
-                        'Not on PaisaPal yet · '
-                        '${p.email == null ? 'no email' : 'links to ${_hide(p.email!)}'}',
+                    // Their request goes out when the group is made.
+                    note: p.uid != null
+                        ? 'On PaisaPal'
+                        : _guestLine(guestNote(found: false), p.email),
                   ),
               ],
             ),
@@ -159,14 +169,14 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
-              onPressed: _addPerson,
+              onPressed: () => _addPeople(people),
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.indigo,
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 textStyle: mukta(16, FontWeight.w600),
               ),
-              child: const Text('Add someone not on PaisaPal'),
+              child: const Text('+ Add people'),
             ),
           ),
           const SizedBox(height: 10),
@@ -256,6 +266,9 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
     );
   }
 }
+
+String _guestLine(String note, String? email) =>
+    '$note · ${email == null ? 'no email' : _hide(email)}';
 
 /// "d•••@gmail.com".
 String _hide(String email) {

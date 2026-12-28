@@ -20,6 +20,7 @@ class Person {
     this.email,
     this.upiId,
     this.claimedBy,
+    this.uid,
   });
 
   final String id;
@@ -32,6 +33,9 @@ class Person {
 
   /// For a guest who has joined: their uid.
   final String? claimedBy;
+
+  /// For a guest found on PaisaPal who has not accepted yet: their uid.
+  final String? uid;
 
   bool get isClaimed => claimedBy != null;
 
@@ -47,6 +51,7 @@ class SharedGroup {
     required this.createdBy,
     this.memberInfo = const {},
     this.guests = const {},
+    this.guestUids = const {},
     this.claims = const {},
   });
 
@@ -61,6 +66,10 @@ class SharedGroup {
 
   /// guestId → (name, email).
   final Map<String, ({String name, String? email})> guests;
+
+  /// guestId → uid, for a guest who was found on PaisaPal and has been sent a
+  /// request. They stay a guest until they accept.
+  final Map<String, String> guestUids;
 
   /// guestId → uid of the member who took over the guest.
   final Map<String, String> claims;
@@ -80,7 +89,13 @@ class SharedGroup {
       ),
     for (final MapEntry(key: id, value: g) in guests.entries)
       if (!claims.containsKey(id))
-        Person(id: id, name: g.name, isGuest: true, email: g.email),
+        Person(
+          id: id,
+          name: g.name,
+          isGuest: true,
+          email: g.email,
+          uid: guestUids[id],
+        ),
   ];
 
   String nameOf(String personId) {
@@ -112,12 +127,36 @@ class SharedGroup {
       isDirect ? (otherThan(uid)?.name ?? name) : name;
 }
 
+/// Someone to add to a group: by name only, by email, or found on PaisaPal
+/// (then [uid] is set).
+class NewPerson {
+  const NewPerson({required this.name, this.email, this.uid});
+
+  final String name;
+  final String? email;
+  final String? uid;
+}
+
+final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+bool looksLikeEmail(String text) => _emailShape.hasMatch(text.trim());
+
+/// How many bills in a group [personId] paid or has a share in.
+int billsWith(Iterable<SharedExpense> expenses, String personId) => expenses
+    .where(
+      (e) =>
+          !e.deleted &&
+          (e.paidBy == personId || e.shares.containsKey(personId)),
+    )
+    .length;
+
 /// One id per friend across all groups: their uid once on PaisaPal, else
 /// "groupId.guestId" (a guest is only known inside its group). Used in the
 /// friend page's address.
 String friendKey(SharedGroup g, String personId) {
   final id = g.resolve(personId);
-  return Person.isGuestId(id) ? '${g.id}.$id' : id;
+  if (!Person.isGuestId(id)) return id;
+  return g.guestUids[id] ?? '${g.id}.$id';
 }
 
 class SharedExpense {

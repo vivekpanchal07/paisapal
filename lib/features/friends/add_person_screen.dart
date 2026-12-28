@@ -5,9 +5,10 @@ import '../../app/colors.dart';
 import '../../app/theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/form_parts.dart';
+import '../../domain/shared.dart';
 
 /// Design 10: someone not on PaisaPal, by name, with an optional email.
-/// Returns `(name, email)` to the screen that opened it.
+/// Returns a [NewPerson] to the screen that opened it.
 class AddPersonScreen extends StatefulWidget {
   const AddPersonScreen({super.key});
 
@@ -28,7 +29,7 @@ class _AddPersonScreenState extends State<AddPersonScreen> {
 
   bool get _emailLooksWrong {
     final e = _email.text.trim();
-    return e.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e);
+    return e.isNotEmpty && !looksLikeEmail(e);
   }
 
   @override
@@ -84,11 +85,9 @@ class _AddPersonScreenState extends State<AddPersonScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'When $name later signs in to PaisaPal with this '
-                          'Google email and joins with the group code, the '
-                          'app asks "Is this you?". They then take over '
-                          'everything recorded under $name. You can add the '
-                          'email later too.',
+                          'When $name signs in to PaisaPal with this Google '
+                          'email, they get your request. Once they accept, '
+                          'everything recorded under $name is theirs.',
                           style: mukta(16, FontWeight.w400),
                         ),
                       ),
@@ -106,12 +105,14 @@ class _AddPersonScreenState extends State<AddPersonScreen> {
                     : 'Add ${_name.text.trim()}',
                 onPressed: _name.text.trim().isEmpty || _emailLooksWrong
                     ? null
-                    : () => context.pop((
-                        name: _name.text.trim(),
-                        email: _email.text.trim().isEmpty
-                            ? null
-                            : _email.text.trim(),
-                      )),
+                    : () => context.pop(
+                        NewPerson(
+                          name: _name.text.trim(),
+                          email: _email.text.trim().isEmpty
+                              ? null
+                              : _email.text.trim(),
+                        ),
+                      ),
               ),
             ),
           ],
