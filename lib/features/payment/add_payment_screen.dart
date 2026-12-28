@@ -162,37 +162,54 @@ class _AddPaymentScreenState extends ConsumerState<AddPaymentScreen> {
     setState(() => _saving = true);
     final repo = ref.read(transactionRepositoryProvider);
     final at = _at ?? ref.read(clockProvider)();
-    if (_existing case final tx?) {
+    final toId = _isTransfer ? to?.id : null;
+    final tx = _existing;
+    // A new category or name can't make it another payment, so only what is
+    // matched on is checked again.
+    final check =
+        tx == null ||
+        tx.amount != _parsedAmount ||
+        tx.accountId != from.id ||
+        tx.toAccountId != toId ||
+        !tx.occurredAt.isAtSameMomentAs(at);
+    final same = check
+        ? await repo.alreadySaved(
+            type: _type,
+            amount: _parsedAmount!,
+            accountId: from.id,
+            toAccountId: toId,
+            occurredAt: at,
+            editing: tx?.id,
+          )
+        : null;
+    if (!mounted) return;
+    if (same != null) {
+      final isSame = await _askSame(same);
+      if (!mounted) return;
+      if (isSame == null) return setState(() => _saving = false);
+      if (isSame) {
+        // It is already counted, so the typed one goes, or is not added.
+        if (tx != null) await repo.deletePayment(tx.id);
+        if (mounted) _leave();
+        return;
+      }
+    }
+    if (tx != null) {
       await repo.editPayment(
         tx.id,
         amount: _parsedAmount!,
         accountId: from.id,
-        toAccountId: _isTransfer ? to?.id : null,
+        toAccountId: toId,
         categoryId: categoryId,
         whatFor: _what.text,
         occurredAt: at,
       );
     } else {
-      final same = await repo.alreadySaved(
-        type: _type,
-        amount: _parsedAmount!,
-        accountId: from.id,
-        toAccountId: _isTransfer ? to?.id : null,
-        occurredAt: at,
-      );
-      if (!mounted) return;
-      if (same != null) {
-        final isSame = await _askSame(same);
-        if (!mounted) return;
-        if (isSame == null) return setState(() => _saving = false);
-        // Already counted, so there is nothing to add.
-        if (isSame) return _leave();
-      }
       await repo.addPayment(
         type: _type,
         amount: _parsedAmount!,
         accountId: from.id,
-        toAccountId: _isTransfer ? to?.id : null,
+        toAccountId: toId,
         categoryId: categoryId,
         whatFor: _what.text,
         occurredAt: at,
@@ -232,8 +249,9 @@ class _AddPaymentScreenState extends ConsumerState<AddPaymentScreen> {
               const SizedBox(height: 6),
               Text(
                 '${same.amount.format()}$who, $day, is already here from '
-                '$source. If it is the same one, nothing is added, so it '
-                'counts once.',
+                '$source. If it is the same one, '
+                '${_existing == null ? 'nothing is added' : 'the one you typed in is removed'}'
+                ', so it counts once.',
                 style: mukta(16, FontWeight.w400, color: AppColors.mutedText),
               ),
               const SizedBox(height: 14),
@@ -243,7 +261,9 @@ class _AddPaymentScreenState extends ConsumerState<AddPaymentScreen> {
               ),
               const SizedBox(height: 10),
               QuietButton(
-                label: 'Different, add it',
+                label: _existing == null
+                    ? 'Different, add it'
+                    : 'Different, save it',
                 onPressed: () => Navigator.pop(context, false),
               ),
             ],

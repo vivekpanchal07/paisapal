@@ -103,12 +103,16 @@ abstract interface class TransactionRepository {
   /// that one about to be typed in may be: the same type and amount within a
   /// day, and an account that fits. The app asks before adding a second one.
   /// (A bank SMS still waiting is asked about when it is sorted.)
+  ///
+  /// [editing] is the typed payment being changed, if any. One already
+  /// matched to its own bank SMS is never another payment too.
   Future<MoneyTransaction?> alreadySaved({
     required TransactionType type,
     required Money amount,
     required String accountId,
     String? toAccountId,
     required DateTime occurredAt,
+    String? editing,
   });
 
   /// Saves an incoming SMS and, when it is a payment, a pending transaction.

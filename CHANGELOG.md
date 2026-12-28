@@ -1,5 +1,9 @@
 # What's new
 
+## 1.3.1 (not released yet)
+
+- Changing a payment you typed in so that it matches one already there now asks "Same payment?" too.
+
 ## 1.3.0 (28 December 2026)
 
 Includes everything in 1.2.0 and 1.1.1, which were not released on their own. Installs over 1.1.0; your data stays.

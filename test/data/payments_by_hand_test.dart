@@ -336,6 +336,31 @@ void main() {
       expect(await look(), isNull);
     });
 
+    test('not for a typed payment matched to its own SMS', () async {
+      final bank = (await sms(debit) as SmsPending).transaction;
+      await txs.sortInto(bank.id, await food());
+      final mine = await txs.addPayment(
+        type: TransactionType.expense,
+        amount: Money(9900),
+        accountId: await accountId(db),
+        categoryId: await food(),
+        occurredAt: fakeNow,
+      );
+      Future<MoneyTransaction?> edited() async => txs.alreadySaved(
+        type: TransactionType.expense,
+        amount: Money(45000),
+        accountId: await accountId(db),
+        occurredAt: fakeNow,
+        editing: mine.id,
+      );
+      expect((await edited())!.id, bank.id);
+      final second = await sms(
+        'Rs 99.00 debited from A/c XX4821 to ZEPTO via UPI.',
+      ) as SmsPending;
+      await txs.markDuplicate(second.transaction.id);
+      expect(await edited(), isNull);
+    });
+
     test('money in and transfers too', () async {
       final wallet = await account('Paytm', AccountType.wallet);
       final into = (await sms(credit) as SmsPending).transaction;

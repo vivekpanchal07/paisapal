@@ -237,7 +237,14 @@ class DriftTransactionRepository implements TransactionRepository {
     required String accountId,
     String? toAccountId,
     required DateTime occurredAt,
+    String? editing,
   }) async {
+    if (editing != null) {
+      final row = await (_db.select(
+        _db.transactions,
+      )..where((t) => t.id.equals(editing))).getSingleOrNull();
+      if (row?.smsId != null) return null;
+    }
     final cash = (await _cashAccounts()).contains(accountId);
     final transfer = type == TransactionType.transfer;
     bool fits(MoneyTransaction p) => transfer

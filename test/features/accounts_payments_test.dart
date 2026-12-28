@@ -248,6 +248,71 @@ void main() {
     });
   }
 
+  for (final (button, rows) in [
+    ('Same payment', 1),
+    ('Different, save it', 2),
+  ]) {
+    testWidgets('changing one to match my bank: $button', (tester) async {
+      final food = (await DriftCategoryRepository(db).active()).first;
+      final txs = DriftTransactionRepository(db, clock: () => fakeNow);
+      final bank = await txs.saveSms(
+        sender: 'BK',
+        body: 'Rs 450.00 debited from A/c XX4821 to SWIGGY via UPI.',
+        sentAt: fakeNow,
+        receivedAt: fakeNow,
+      ) as SmsPending;
+      await txs.sortInto(bank.transaction.id, food.id);
+      final mine = await addCashExpense(
+        db,
+        amount: Money(45),
+        categoryId: food.id,
+        whatFor: 'Dinner',
+        occurredAt: fakeNow,
+      );
+      await open(tester, '/payment/${mine.id}');
+      await tester.enterText(find.byType(TextField).first, '450');
+      await tester.pumpAndSettle();
+      await tap(tester, 'Save changes');
+      expect(
+        find.textContaining('the one you typed in is removed'),
+        findsOneWidget,
+      );
+      await tap(tester, button);
+      final left = await saved();
+      expect(left, hasLength(rows));
+      expect(left.map((t) => t.amountPaise), everyElement(45000));
+      expect(left.map((t) => t.id), contains(bank.transaction.id));
+    });
+  }
+
+  testWidgets('a new name for one kept as different asks nothing', (
+    tester,
+  ) async {
+    final food = (await DriftCategoryRepository(db).active()).first;
+    final txs = DriftTransactionRepository(db, clock: () => fakeNow);
+    final bank = await txs.saveSms(
+      sender: 'BK',
+      body: 'Rs 450.00 debited from A/c XX4821 to SWIGGY via UPI.',
+      sentAt: fakeNow,
+      receivedAt: fakeNow,
+    ) as SmsPending;
+    await txs.sortInto(bank.transaction.id, food.id);
+    final mine = await addCashExpense(
+      db,
+      amount: Money(45000),
+      categoryId: food.id,
+      whatFor: 'Dinner',
+      occurredAt: fakeNow,
+    );
+    await open(tester, '/payment/${mine.id}');
+    await tester.enterText(find.byType(TextField).at(1), 'Lunch');
+    await tester.pumpAndSettle();
+    await tap(tester, 'Save changes');
+    expect(find.text('Same payment?'), findsNothing);
+    expect((await txs.byId(mine.id))!.merchant, 'Lunch');
+    expect(await saved(), hasLength(2));
+  });
+
   testWidgets('Accounts and Add payment survive 1.3x text', (tester) async {
     await accounts.add(
       name: 'A very long name for a salary account',
