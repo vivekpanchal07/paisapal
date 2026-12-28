@@ -53,11 +53,19 @@ class MainActivity : FlutterFragmentActivity() {
                         NotificationTest.turnOn(this)
                         result.success(null)
                     }
-                    "notificationAccess" -> result.success(NotificationTest.hasAccess(this))
+                    "notificationAccess" -> result.success(PaymentNotifications.hasAccess(this))
                     "openNotificationAccess" -> {
-                        NotificationTest.openAccess(this)
+                        PaymentNotifications.openAccess(this)
                         result.success(null)
                     }
+                    "chosenApps" -> result.success(PaymentNotifications.chosen(this))
+                    "chooseApps" -> {
+                        PaymentNotifications.choose(this, call.arguments<List<String>>().orEmpty())
+                        result.success(null)
+                    }
+                    "installedApps" -> result.success(
+                        PaymentNotifications.installed(this, call.arguments<List<String>>().orEmpty()),
+                    )
                     "testNotifications" -> result.success(NotificationTest.list(this))
                     "clearTestNotifications" -> {
                         NotificationTest.clear(this)

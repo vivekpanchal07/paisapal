@@ -1,5 +1,10 @@
 # What's new
 
+## 1.4.0 (not released yet)
+
+- Settings › Where payments come from: PaisaPal can read payment notifications from Axis Bank, HDFC Bank, slice, Google Pay and PhonePe, for payments your bank sends no SMS about. Off until you turn it on. You choose the apps.
+- A payment that comes by SMS and from an app counts once. Open the payment to undo that.
+
 ## 1.3.1 (not released yet)
 
 - Changing a payment you typed in so that it matches one already there now asks "Same payment?" too.

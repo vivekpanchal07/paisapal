@@ -14,6 +14,48 @@ enum TransactionSource { sms, manual, split, settlement }
 
 enum SmsParseStatus { parsed, notTransaction, failed }
 
+/// Where a bank message was read from.
+enum MessageSource { sms, notification, email }
+
+/// One message about a payment, for the Payment screen (design 49).
+class PaymentMessage {
+  const PaymentMessage({
+    required this.id,
+    required this.body,
+    required this.source,
+    required this.receivedAt,
+    this.app,
+    this.state = MessageState.own,
+  });
+
+  final String id;
+
+  /// Stays on this phone.
+  final String body;
+  final MessageSource source;
+
+  /// Package name of the app that showed the notification.
+  final String? app;
+
+  /// UTC.
+  final DateTime receivedAt;
+  final MessageState state;
+}
+
+enum MessageState {
+  /// The message that made the payment.
+  own,
+
+  /// Has the same reference number, so it is certainly the same payment.
+  sameReference,
+
+  /// Counted once because of the amount and time. Can be undone.
+  merged,
+
+  /// Undone: it now has a payment of its own, waiting in Sort.
+  separate,
+}
+
 class Account {
   const Account({
     required this.id,
@@ -136,6 +178,7 @@ class SortDetails {
   const SortDetails({
     required this.transaction,
     this.smsBody,
+    this.messages = const [],
     this.hint = SortHint.none,
     this.suggested,
     this.fromRule = false,
@@ -151,6 +194,9 @@ class SortDetails {
 
   /// Stays on this phone.
   final String? smsBody;
+
+  /// Every message about this payment, the one that made it first.
+  final List<PaymentMessage> messages;
   final SortHint hint;
 
   /// The category to pick first: from a merchant rule, else a keyword guess.

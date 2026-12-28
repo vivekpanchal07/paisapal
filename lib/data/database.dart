@@ -44,8 +44,9 @@ class AppDatabase extends _$AppDatabase {
   static QueryExecutor _openOnPhone() => driftDatabase(name: 'paisapal');
 
   /// 1: the tables of docs/database.md. 2: account_budgets.
+  /// 3: sms_messages.source, app and merged_into.
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -55,6 +56,11 @@ class AppDatabase extends _$AppDatabase {
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.createTable(accountBudgets);
+      if (from < 3) {
+        await _addColumnOnce(m, smsMessages, smsMessages.source);
+        await _addColumnOnce(m, smsMessages, smsMessages.app);
+        await _addColumnOnce(m, smsMessages, smsMessages.mergedInto);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA journal_mode = WAL');
@@ -62,6 +68,28 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// Adds [column] unless it is there. An upgrade may have been cut short, or
+  /// the SMS receiver's engine may be upgrading the same file right now.
+  Future<void> _addColumnOnce(
+    Migrator m,
+    TableInfo<Table, dynamic> table,
+    GeneratedColumn<Object> column,
+  ) async {
+    Future<bool> exists() async {
+      final rows = await customSelect(
+        'PRAGMA table_info(${table.actualTableName})',
+      ).get();
+      return rows.any((r) => r.read<String>('name') == column.name);
+    }
+
+    if (await exists()) return;
+    try {
+      await m.addColumn(table, column);
+    } catch (_) {
+      if (!await exists()) rethrow;
+    }
+  }
 
   Future<void> _addDefaults() async {
     await batch((b) {

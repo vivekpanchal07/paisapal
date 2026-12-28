@@ -842,6 +842,36 @@ class $SmsMessagesTable extends SmsMessages
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<MessageSource, String> source =
+      GeneratedColumn<String>(
+        'source',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('sms'),
+      ).withConverter<MessageSource>($SmsMessagesTable.$convertersource);
+  static const VerificationMeta _appMeta = const VerificationMeta('app');
+  @override
+  late final GeneratedColumn<String> app = GeneratedColumn<String>(
+    'app',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mergedIntoMeta = const VerificationMeta(
+    'mergedInto',
+  );
+  @override
+  late final GeneratedColumn<String> mergedInto = GeneratedColumn<String>(
+    'merged_into',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     sender,
@@ -849,6 +879,9 @@ class $SmsMessagesTable extends SmsMessages
     receivedAt,
     parseStatus,
     contentHash,
+    source,
+    app,
+    mergedInto,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -902,6 +935,18 @@ class $SmsMessagesTable extends SmsMessages
     } else if (isInserting) {
       context.missing(_contentHashMeta);
     }
+    if (data.containsKey('app')) {
+      context.handle(
+        _appMeta,
+        app.isAcceptableOrUnknown(data['app']!, _appMeta),
+      );
+    }
+    if (data.containsKey('merged_into')) {
+      context.handle(
+        _mergedIntoMeta,
+        mergedInto.isAcceptableOrUnknown(data['merged_into']!, _mergedIntoMeta),
+      );
+    }
     return context;
   }
 
@@ -937,6 +982,20 @@ class $SmsMessagesTable extends SmsMessages
         DriftSqlType.string,
         data['${effectivePrefix}content_hash'],
       )!,
+      source: $SmsMessagesTable.$convertersource.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}source'],
+        )!,
+      ),
+      app: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app'],
+      ),
+      mergedInto: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}merged_into'],
+      ),
     );
   }
 
@@ -947,6 +1006,8 @@ class $SmsMessagesTable extends SmsMessages
 
   static TypeConverter<SmsParseStatus, String> $converterparseStatus =
       const SmsParseStatusConverter();
+  static JsonTypeConverter2<MessageSource, String, String> $convertersource =
+      const EnumNameConverter<MessageSource>(MessageSource.values);
 }
 
 class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
@@ -956,6 +1017,15 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
   final DateTime receivedAt;
   final SmsParseStatus parseStatus;
   final String contentHash;
+  final MessageSource source;
+
+  /// Package name of the app that showed the notification. Empty for SMS.
+  final String? app;
+
+  /// Set when this message is about a payment another message already made:
+  /// the id of that payment. After Undo it stays, and the message also has a
+  /// payment of its own, so the two are not taken for the same one again.
+  final String? mergedInto;
   const SmsMessageRow({
     required this.id,
     required this.sender,
@@ -963,6 +1033,9 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
     required this.receivedAt,
     required this.parseStatus,
     required this.contentHash,
+    required this.source,
+    this.app,
+    this.mergedInto,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -977,6 +1050,17 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
       );
     }
     map['content_hash'] = Variable<String>(contentHash);
+    {
+      map['source'] = Variable<String>(
+        $SmsMessagesTable.$convertersource.toSql(source),
+      );
+    }
+    if (!nullToAbsent || app != null) {
+      map['app'] = Variable<String>(app);
+    }
+    if (!nullToAbsent || mergedInto != null) {
+      map['merged_into'] = Variable<String>(mergedInto);
+    }
     return map;
   }
 
@@ -988,6 +1072,11 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
       receivedAt: Value(receivedAt),
       parseStatus: Value(parseStatus),
       contentHash: Value(contentHash),
+      source: Value(source),
+      app: app == null && nullToAbsent ? const Value.absent() : Value(app),
+      mergedInto: mergedInto == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mergedInto),
     );
   }
 
@@ -1003,6 +1092,11 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
       receivedAt: serializer.fromJson<DateTime>(json['receivedAt']),
       parseStatus: serializer.fromJson<SmsParseStatus>(json['parseStatus']),
       contentHash: serializer.fromJson<String>(json['contentHash']),
+      source: $SmsMessagesTable.$convertersource.fromJson(
+        serializer.fromJson<String>(json['source']),
+      ),
+      app: serializer.fromJson<String?>(json['app']),
+      mergedInto: serializer.fromJson<String?>(json['mergedInto']),
     );
   }
   @override
@@ -1015,6 +1109,11 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
       'receivedAt': serializer.toJson<DateTime>(receivedAt),
       'parseStatus': serializer.toJson<SmsParseStatus>(parseStatus),
       'contentHash': serializer.toJson<String>(contentHash),
+      'source': serializer.toJson<String>(
+        $SmsMessagesTable.$convertersource.toJson(source),
+      ),
+      'app': serializer.toJson<String?>(app),
+      'mergedInto': serializer.toJson<String?>(mergedInto),
     };
   }
 
@@ -1025,6 +1124,9 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
     DateTime? receivedAt,
     SmsParseStatus? parseStatus,
     String? contentHash,
+    MessageSource? source,
+    Value<String?> app = const Value.absent(),
+    Value<String?> mergedInto = const Value.absent(),
   }) => SmsMessageRow(
     id: id ?? this.id,
     sender: sender ?? this.sender,
@@ -1032,6 +1134,9 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
     receivedAt: receivedAt ?? this.receivedAt,
     parseStatus: parseStatus ?? this.parseStatus,
     contentHash: contentHash ?? this.contentHash,
+    source: source ?? this.source,
+    app: app.present ? app.value : this.app,
+    mergedInto: mergedInto.present ? mergedInto.value : this.mergedInto,
   );
   SmsMessageRow copyWithCompanion(SmsMessagesCompanion data) {
     return SmsMessageRow(
@@ -1047,6 +1152,11 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
       contentHash: data.contentHash.present
           ? data.contentHash.value
           : this.contentHash,
+      source: data.source.present ? data.source.value : this.source,
+      app: data.app.present ? data.app.value : this.app,
+      mergedInto: data.mergedInto.present
+          ? data.mergedInto.value
+          : this.mergedInto,
     );
   }
 
@@ -1058,14 +1168,26 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
           ..write('body: $body, ')
           ..write('receivedAt: $receivedAt, ')
           ..write('parseStatus: $parseStatus, ')
-          ..write('contentHash: $contentHash')
+          ..write('contentHash: $contentHash, ')
+          ..write('source: $source, ')
+          ..write('app: $app, ')
+          ..write('mergedInto: $mergedInto')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, sender, body, receivedAt, parseStatus, contentHash);
+  int get hashCode => Object.hash(
+    id,
+    sender,
+    body,
+    receivedAt,
+    parseStatus,
+    contentHash,
+    source,
+    app,
+    mergedInto,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1075,7 +1197,10 @@ class SmsMessageRow extends DataClass implements Insertable<SmsMessageRow> {
           other.body == this.body &&
           other.receivedAt == this.receivedAt &&
           other.parseStatus == this.parseStatus &&
-          other.contentHash == this.contentHash);
+          other.contentHash == this.contentHash &&
+          other.source == this.source &&
+          other.app == this.app &&
+          other.mergedInto == this.mergedInto);
 }
 
 class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
@@ -1085,6 +1210,9 @@ class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
   final Value<DateTime> receivedAt;
   final Value<SmsParseStatus> parseStatus;
   final Value<String> contentHash;
+  final Value<MessageSource> source;
+  final Value<String?> app;
+  final Value<String?> mergedInto;
   final Value<int> rowid;
   const SmsMessagesCompanion({
     this.id = const Value.absent(),
@@ -1093,6 +1221,9 @@ class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
     this.receivedAt = const Value.absent(),
     this.parseStatus = const Value.absent(),
     this.contentHash = const Value.absent(),
+    this.source = const Value.absent(),
+    this.app = const Value.absent(),
+    this.mergedInto = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SmsMessagesCompanion.insert({
@@ -1102,6 +1233,9 @@ class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
     required DateTime receivedAt,
     required SmsParseStatus parseStatus,
     required String contentHash,
+    this.source = const Value.absent(),
+    this.app = const Value.absent(),
+    this.mergedInto = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        sender = Value(sender),
@@ -1116,6 +1250,9 @@ class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
     Expression<DateTime>? receivedAt,
     Expression<String>? parseStatus,
     Expression<String>? contentHash,
+    Expression<String>? source,
+    Expression<String>? app,
+    Expression<String>? mergedInto,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1125,6 +1262,9 @@ class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
       if (receivedAt != null) 'received_at': receivedAt,
       if (parseStatus != null) 'parse_status': parseStatus,
       if (contentHash != null) 'content_hash': contentHash,
+      if (source != null) 'source': source,
+      if (app != null) 'app': app,
+      if (mergedInto != null) 'merged_into': mergedInto,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1136,6 +1276,9 @@ class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
     Value<DateTime>? receivedAt,
     Value<SmsParseStatus>? parseStatus,
     Value<String>? contentHash,
+    Value<MessageSource>? source,
+    Value<String?>? app,
+    Value<String?>? mergedInto,
     Value<int>? rowid,
   }) {
     return SmsMessagesCompanion(
@@ -1145,6 +1288,9 @@ class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
       receivedAt: receivedAt ?? this.receivedAt,
       parseStatus: parseStatus ?? this.parseStatus,
       contentHash: contentHash ?? this.contentHash,
+      source: source ?? this.source,
+      app: app ?? this.app,
+      mergedInto: mergedInto ?? this.mergedInto,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1172,6 +1318,17 @@ class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
     if (contentHash.present) {
       map['content_hash'] = Variable<String>(contentHash.value);
     }
+    if (source.present) {
+      map['source'] = Variable<String>(
+        $SmsMessagesTable.$convertersource.toSql(source.value),
+      );
+    }
+    if (app.present) {
+      map['app'] = Variable<String>(app.value);
+    }
+    if (mergedInto.present) {
+      map['merged_into'] = Variable<String>(mergedInto.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1187,6 +1344,9 @@ class SmsMessagesCompanion extends UpdateCompanion<SmsMessageRow> {
           ..write('receivedAt: $receivedAt, ')
           ..write('parseStatus: $parseStatus, ')
           ..write('contentHash: $contentHash, ')
+          ..write('source: $source, ')
+          ..write('app: $app, ')
+          ..write('mergedInto: $mergedInto, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4724,6 +4884,9 @@ typedef $$SmsMessagesTableCreateCompanionBuilder =
       required DateTime receivedAt,
       required SmsParseStatus parseStatus,
       required String contentHash,
+      Value<MessageSource> source,
+      Value<String?> app,
+      Value<String?> mergedInto,
       Value<int> rowid,
     });
 typedef $$SmsMessagesTableUpdateCompanionBuilder =
@@ -4734,6 +4897,9 @@ typedef $$SmsMessagesTableUpdateCompanionBuilder =
       Value<DateTime> receivedAt,
       Value<SmsParseStatus> parseStatus,
       Value<String> contentHash,
+      Value<MessageSource> source,
+      Value<String?> app,
+      Value<String?> mergedInto,
       Value<int> rowid,
     });
 
@@ -4797,6 +4963,22 @@ class $$SmsMessagesTableFilterComposer
 
   ColumnFilters<String> get contentHash => $composableBuilder(
     column: $table.contentHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MessageSource, MessageSource, String>
+  get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get app => $composableBuilder(
+    column: $table.app,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mergedInto => $composableBuilder(
+    column: $table.mergedInto,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4864,6 +5046,21 @@ class $$SmsMessagesTableOrderingComposer
     column: $table.contentHash,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get app => $composableBuilder(
+    column: $table.app,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mergedInto => $composableBuilder(
+    column: $table.mergedInto,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SmsMessagesTableAnnotationComposer
@@ -4897,6 +5094,17 @@ class $$SmsMessagesTableAnnotationComposer
 
   GeneratedColumn<String> get contentHash => $composableBuilder(
     column: $table.contentHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<MessageSource, String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get app =>
+      $composableBuilder(column: $table.app, builder: (column) => column);
+
+  GeneratedColumn<String> get mergedInto => $composableBuilder(
+    column: $table.mergedInto,
     builder: (column) => column,
   );
 
@@ -4960,6 +5168,9 @@ class $$SmsMessagesTableTableManager
                 Value<DateTime> receivedAt = const Value.absent(),
                 Value<SmsParseStatus> parseStatus = const Value.absent(),
                 Value<String> contentHash = const Value.absent(),
+                Value<MessageSource> source = const Value.absent(),
+                Value<String?> app = const Value.absent(),
+                Value<String?> mergedInto = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SmsMessagesCompanion(
                 id: id,
@@ -4968,6 +5179,9 @@ class $$SmsMessagesTableTableManager
                 receivedAt: receivedAt,
                 parseStatus: parseStatus,
                 contentHash: contentHash,
+                source: source,
+                app: app,
+                mergedInto: mergedInto,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4978,6 +5192,9 @@ class $$SmsMessagesTableTableManager
                 required DateTime receivedAt,
                 required SmsParseStatus parseStatus,
                 required String contentHash,
+                Value<MessageSource> source = const Value.absent(),
+                Value<String?> app = const Value.absent(),
+                Value<String?> mergedInto = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SmsMessagesCompanion.insert(
                 id: id,
@@ -4986,6 +5203,9 @@ class $$SmsMessagesTableTableManager
                 receivedAt: receivedAt,
                 parseStatus: parseStatus,
                 contentHash: contentHash,
+                source: source,
+                app: app,
+                mergedInto: mergedInto,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

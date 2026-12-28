@@ -348,6 +348,8 @@ class DriftTransactionRepository implements TransactionRepository {
     required DateTime sentAt,
     required DateTime receivedAt,
     bool fromInbox = false,
+    MessageSource source = MessageSource.sms,
+    String? app,
   }) async {
     final hash = sha256
         .convert(
@@ -358,11 +360,19 @@ class DriftTransactionRepository implements TransactionRepository {
         .toString();
 
     try {
-      return await _db.transaction(
-        () async => fromInbox && await _receivedAlready(body, receivedAt)
-            ? const SmsDuplicate()
-            : await _saveSms(sender, body, receivedAt, hash),
-      );
+      return await _db.transaction(() async {
+        // Takes the write lock before reading. An SMS and a notification
+        // about one payment arrive together, in two engines, and each must
+        // see what the other saved.
+        await _db.customStatement('UPDATE sms_messages SET id = id WHERE 0');
+        // Apps show the same notification again when they update it.
+        final mayRepeat = fromInbox || source == MessageSource.notification;
+        if (mayRepeat &&
+            await _receivedAlready(body, receivedAt, source, app)) {
+          return const SmsDuplicate();
+        }
+        return _saveSms(sender, body, receivedAt, hash, source, app);
+      });
     } catch (_) {
       // Another engine may have saved the same message at the same moment.
       if (await _smsExists(hash)) return const SmsDuplicate();
@@ -376,8 +386,13 @@ class DriftTransactionRepository implements TransactionRepository {
       )..where((s) => s.contentHash.equals(hash))).getSingleOrNull() !=
       null;
 
-  /// The SMS receiver already saved this text at about this time.
-  Future<bool> _receivedAlready(String body, DateTime receivedAt) async {
+  /// This text from the same place was already saved at about this time.
+  Future<bool> _receivedAlready(
+    String body,
+    DateTime receivedAt,
+    MessageSource source,
+    String? app,
+  ) async {
     const near = Duration(minutes: 2);
     final at = receivedAt.toUtc();
     final rows =
@@ -388,7 +403,9 @@ class DriftTransactionRepository implements TransactionRepository {
             .get();
     String plain(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
     final text = plain(body);
-    return rows.any((r) => plain(r.body) == text);
+    return rows.any(
+      (r) => r.source == source && r.app == app && plain(r.body) == text,
+    );
   }
 
   Future<SmsSaveResult> _saveSms(
@@ -396,6 +413,8 @@ class DriftTransactionRepository implements TransactionRepository {
     String body,
     DateTime receivedAt,
     String hash,
+    MessageSource source,
+    String? app,
   ) async {
     if (await _smsExists(hash)) return const SmsDuplicate();
 
@@ -409,6 +428,10 @@ class DriftTransactionRepository implements TransactionRepository {
     } catch (_) {
       // Kept as "failed" so a later parser can try again.
     }
+    // Only payments are kept from other apps.
+    if (source != MessageSource.sms && status != SmsParseStatus.parsed) {
+      return const SmsNotTransaction();
+    }
 
     final smsId = newId();
     await _db
@@ -421,45 +444,40 @@ class DriftTransactionRepository implements TransactionRepository {
             receivedAt: receivedAt.toUtc(),
             parseStatus: status,
             contentHash: hash,
+            source: Value(source),
+            app: Value(app),
           ),
         );
     if (parsed == null || !parsed.isTransaction) {
       return const SmsNotTransaction();
     }
 
-    final isDebit = parsed.kind == SmsKind.debit;
-    final type = isDebit ? TransactionType.expense : TransactionType.income;
-    final amount = parsed.amountPaise!;
-
     // A second message about a payment already saved, with the same
     // reference number. The SMS is kept; no second payment is made.
-    if (await _sameReference(parsed.referenceNo, type, amount, receivedAt)) {
+    final same = await _sameReference(
+      parsed.referenceNo,
+      _typeOf(parsed),
+      parsed.amountPaise!,
+      receivedAt,
+    );
+    if (same != null) {
+      final own = same.smsId == null ? null : await _message(same.smsId!);
+      if (own != null && !_samePlace(own, source, app)) {
+        await _setMergedInto(smsId, same.id);
+        await _fillIn(same.id, parsed);
+      }
       return const SmsDuplicate();
     }
 
-    final now = _now().toUtc();
-    final id = newId();
-    await _db
-        .into(_db.transactions)
-        .insert(
-          TransactionsCompanion.insert(
-            id: id,
-            type: type,
-            status: TransactionStatus.pending,
-            accountId: Value(await _accountFor(parsed)),
-            amountPaise: amount,
-            // Money in is not spending.
-            mySharePaise: isDebit ? amount : 0,
-            merchant: Value(parsed.merchant ?? ''),
-            occurredAt: receivedAt.toUtc(),
-            source: TransactionSource.sms,
-            referenceNo: Value(parsed.referenceNo),
-            smsId: Value(smsId),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+    final other = await _fromAnotherPlace(smsId, parsed);
+    if (other != null) {
+      await _setMergedInto(smsId, other);
+      await _fillIn(other, parsed);
+      return const SmsDuplicate();
+    }
 
+    final isDebit = parsed.kind == SmsKind.debit;
+    final id = await _addPending(parsed, smsId, receivedAt);
     final tx = (await byId(id))!;
     final hint = _sortHint(parsed.hint);
     return SmsPending(
@@ -472,6 +490,271 @@ class DriftTransactionRepository implements TransactionRepository {
     );
   }
 
+  static TransactionType _typeOf(ParsedSms parsed) =>
+      parsed.kind == SmsKind.debit
+      ? TransactionType.expense
+      : TransactionType.income;
+
+  Future<String> _addPending(
+    ParsedSms parsed,
+    String smsId,
+    DateTime receivedAt,
+  ) async {
+    final type = _typeOf(parsed);
+    final amount = parsed.amountPaise!;
+    final now = _now().toUtc();
+    final id = newId();
+    await _db
+        .into(_db.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            id: id,
+            type: type,
+            status: TransactionStatus.pending,
+            accountId: Value(await _accountFor(parsed)),
+            amountPaise: amount,
+            // Money in is not spending.
+            mySharePaise: type == TransactionType.expense ? amount : 0,
+            merchant: Value(parsed.merchant ?? ''),
+            occurredAt: receivedAt.toUtc(),
+            source: TransactionSource.sms,
+            referenceNo: Value(parsed.referenceNo),
+            smsId: Value(smsId),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return id;
+  }
+
+  // ---- One payment from several places (step 8) -----------------------------
+
+  Future<SmsMessageRow?> _message(String id) => (_db.select(
+    _db.smsMessages,
+  )..where((s) => s.id.equals(id))).getSingleOrNull();
+
+  Future<void> _setMergedInto(String messageId, String transactionId) =>
+      (_db.update(_db.smsMessages)..where((s) => s.id.equals(messageId))).write(
+        SmsMessagesCompanion(mergedInto: Value(transactionId)),
+      );
+
+  /// SMS is one place, and each app's notifications another.
+  static bool _samePlace(SmsMessageRow m, MessageSource source, String? app) =>
+      m.source == source && m.app == app;
+
+  /// Two account endings can be the same account: "4821" and "821".
+  static bool _digitsFit(String? a, String? b) =>
+      a == null || b == null || a.endsWith(b) || b.endsWith(a);
+
+  /// The payment that a message from another place already made: the same
+  /// amount and direction within 10 minutes, with no account or reference
+  /// number that says otherwise. The oldest one that has no message from this
+  /// place yet, so two equal payments in a row still count as two.
+  Future<String?> _fromAnotherPlace(String messageId, ParsedSms parsed) async {
+    final message = (await _message(messageId))!;
+    final s = _db.smsMessages;
+    final t = _db.transactions;
+    final rows =
+        await (_db.select(s).join([leftOuterJoin(t, t.smsId.equalsExp(s.id))])
+              ..where(s.id.equals(messageId).not())
+              ..where(s.parseStatus.equalsValue(SmsParseStatus.parsed))
+              ..where(
+                s.receivedAt.isBetweenValues(
+                  message.receivedAt.subtract(_sameMoment),
+                  message.receivedAt.add(_sameMoment),
+                ),
+              )
+              ..orderBy([OrderingTerm.asc(s.receivedAt)]))
+            .get();
+
+    // The messages of each payment, oldest payment first.
+    final byPayment = <String, List<SmsMessageRow>>{};
+    for (final row in rows) {
+      final m = row.readTable(s);
+      final paymentId = row.readTableOrNull(t)?.id ?? m.mergedInto;
+      if (paymentId == null) continue;
+      final list = byPayment.putIfAbsent(paymentId, () => []);
+      if (!list.any((other) => other.id == m.id)) list.add(m);
+    }
+
+    bool fits(SmsMessageRow m) {
+      if (_samePlace(m, message.source, message.app)) return false;
+      final p = parseSms(m.body);
+      return p.kind == parsed.kind &&
+          p.amountPaise == parsed.amountPaise &&
+          _digitsFit(p.lastDigits, parsed.lastDigits) &&
+          (p.referenceNo == null ||
+              parsed.referenceNo == null ||
+              p.referenceNo == parsed.referenceNo);
+    }
+
+    for (final MapEntry(key: id, value: messages) in byPayment.entries) {
+      if (messages.every(fits) && await byId(id) != null) return id;
+    }
+    return null;
+  }
+
+  /// Adds what the first message did not say.
+  Future<void> _fillIn(String transactionId, ParsedSms parsed) async {
+    final tx = await byId(transactionId);
+    if (tx == null || tx.source != TransactionSource.sms) return;
+    final merchant = tx.merchant.isEmpty ? parsed.merchant : null;
+    final reference = tx.referenceNo == null ? parsed.referenceNo : null;
+    final account = tx.accountId == null && tx.type != TransactionType.transfer
+        ? await _accountFor(parsed)
+        : null;
+    if (merchant == null && reference == null && account == null) return;
+    await _write(
+      transactionId,
+      TransactionsCompanion(
+        merchant: Value.absentIfNull(merchant),
+        referenceNo: reference == null
+            ? const Value.absent()
+            : Value(reference),
+        accountId: account == null ? const Value.absent() : Value(account),
+      ),
+    );
+  }
+
+  /// Takes back what only [parsed] said, when its message is split off.
+  Future<void> _takeOut(String transactionId, ParsedSms parsed) async {
+    final tx = await byId(transactionId);
+    if (tx == null || tx.source != TransactionSource.sms) return;
+    final left = [
+      for (final m in await _messagesOf(transactionId))
+        if (m.state != MessageState.separate) parseSms(m.body),
+    ];
+    final merchant =
+        tx.merchant == parsed.merchant && left.every((p) => p.merchant == null);
+    final reference =
+        tx.referenceNo == parsed.referenceNo &&
+        left.every((p) => p.referenceNo == null);
+    final account =
+        tx.type != TransactionType.transfer &&
+        parsed.lastDigits != null &&
+        tx.accountId == await _accountFor(parsed) &&
+        left.every((p) => p.lastDigits == null);
+    await _write(
+      transactionId,
+      TransactionsCompanion(
+        merchant: merchant ? const Value('') : const Value.absent(),
+        referenceNo: reference ? const Value(null) : const Value.absent(),
+        accountId: account ? const Value(null) : const Value.absent(),
+      ),
+    );
+  }
+
+  /// The payment's own message, then the ones joined to it, oldest first. One
+  /// split off again is listed only while its own payment waits in Sort.
+  Future<List<PaymentMessage>> _messagesOf(String transactionId) async {
+    final s = _db.smsMessages;
+    final t = _db.transactions;
+    final own = await (_db.select(s).join([
+      innerJoin(t, t.smsId.equalsExp(s.id)),
+    ])..where(t.id.equals(transactionId))).getSingleOrNull();
+    final first = own?.readTable(s);
+    final joined =
+        await (_db.select(s).join([leftOuterJoin(t, t.smsId.equalsExp(s.id))])
+              ..where(s.mergedInto.equals(transactionId))
+              ..orderBy([OrderingTerm.asc(s.receivedAt)]))
+            .get();
+    final reference = first == null ? null : parseSms(first.body).referenceNo;
+
+    PaymentMessage message(SmsMessageRow m, MessageState state) =>
+        PaymentMessage(
+          id: m.id,
+          body: m.body,
+          source: m.source,
+          app: m.app,
+          receivedAt: m.receivedAt.toUtc(),
+          state: state,
+        );
+    return [
+      if (first != null) message(first, MessageState.own),
+      for (final row in joined)
+        if (row.readTable(s) case final m when m.id != first?.id)
+          if (row.readTableOrNull(t)?.status case final status?)
+            if (status == TransactionStatus.pending)
+              message(m, MessageState.separate)
+            else
+              ...const <PaymentMessage>[]
+          else
+            message(
+              m,
+              reference != null && parseSms(m.body).referenceNo == reference
+                  ? MessageState.sameReference
+                  : MessageState.merged,
+            ),
+    ];
+  }
+
+  Future<List<TransactionRow>> _paymentsOfMessage(String messageId) =>
+      (_db.select(
+        _db.transactions,
+      )..where((t) => t.smsId.equals(messageId))).get();
+
+  @override
+  Future<void> undoMerge(String messageId) => _db.transaction(() async {
+    final message = await _message(messageId);
+    final from = message?.mergedInto;
+    if (message == null || from == null) return;
+    if ((await _paymentsOfMessage(messageId)).isNotEmpty) return;
+    final parsed = parseSms(message.body);
+    if (!parsed.isTransaction) return;
+    await _addPending(parsed, messageId, message.receivedAt);
+    await _takeOut(from, parsed);
+  });
+
+  @override
+  Future<void> mergeAgain(String messageId) => _db.transaction(() async {
+    final message = await _message(messageId);
+    final into = message?.mergedInto;
+    if (message == null || into == null) return;
+    final own = await _paymentsOfMessage(messageId);
+    // Sorted since: it is a payment the user has said something about.
+    if (own.length != 1 || own.single.status != TransactionStatus.pending) {
+      return;
+    }
+    // Messages joined to the one that goes belong to the first one now.
+    await (_db.update(_db.smsMessages)
+          ..where((s) => s.mergedInto.equals(own.single.id)))
+        .write(SmsMessagesCompanion(mergedInto: Value(into)));
+    await (_db.delete(
+      _db.transactions,
+    )..where((t) => t.id.equals(own.single.id))).go();
+    await _fillIn(into, parseSms(message.body));
+  });
+
+  /// Payments the user took apart from [transactionId]. Not asked about again.
+  Future<Set<String>> _takenApartFrom(String transactionId) async {
+    final s = _db.smsMessages;
+    final t = _db.transactions;
+    final rows =
+        await (_db.select(s).join([innerJoin(t, t.smsId.equalsExp(s.id))])
+              ..where(s.mergedInto.isNotNull())
+              ..where(
+                t.id.equals(transactionId) | s.mergedInto.equals(transactionId),
+              ))
+            .get();
+    return {
+      for (final row in rows) ...[
+        row.readTable(t).id,
+        row.readTable(s).mergedInto!,
+      ],
+    }..remove(transactionId);
+  }
+
+  @override
+  Stream<DateTime?> watchLastMessage(MessageSource source) {
+    final s = _db.smsMessages;
+    final last = s.receivedAt.max();
+    return (_db.selectOnly(s)
+          ..addColumns([last])
+          ..where(s.source.equalsValue(source)))
+        .watchSingle()
+        .map((row) => row.read(last)?.toUtc());
+  }
+
   static SortHint _sortHint(SmsHint hint) => switch (hint) {
     SmsHint.none => SortHint.none,
     SmsHint.cardBill => SortHint.cardBill,
@@ -481,13 +764,13 @@ class DriftTransactionRepository implements TransactionRepository {
   /// Same reference number, same direction, same amount, within 3 days.
   /// A transfer already confirmed also counts, so its second half is not
   /// asked about again.
-  Future<bool> _sameReference(
+  Future<TransactionRow?> _sameReference(
     String? reference,
     TransactionType type,
     int amountPaise,
     DateTime at,
   ) async {
-    if (reference == null) return false;
+    if (reference == null) return null;
     final t = _db.transactions;
     final query = _db.select(t)
       ..where((r) => r.referenceNo.equals(reference))
@@ -504,7 +787,7 @@ class DriftTransactionRepository implements TransactionRepository {
         ),
       )
       ..limit(1);
-    return await query.getSingleOrNull() != null;
+    return query.getSingleOrNull();
   }
 
   /// Another SMS payment with the same amount and direction within 10
@@ -514,8 +797,9 @@ class DriftTransactionRepository implements TransactionRepository {
     if (tx.type == TransactionType.transfer) return null;
     if (tx.source == TransactionSource.split) return _paymentOfBill(tx);
     final t = _db.transactions;
+    final apart = await _takenApartFrom(tx.id);
     final query = _withCategory()
-      ..where(t.id.equals(tx.id).not())
+      ..where(t.id.isNotIn({tx.id, ...apart}))
       ..where(t.type.equalsValue(tx.type))
       ..where(t.amountPaise.equals(tx.amount.paise))
       ..where(t.source.equalsValue(TransactionSource.sms))
@@ -1023,6 +1307,7 @@ class DriftTransactionRepository implements TransactionRepository {
     return SortDetails(
       transaction: tx,
       smsBody: body,
+      messages: await _messagesOf(transactionId),
       hint: hint,
       suggested: suggestion.$1,
       fromRule: suggestion.$2,

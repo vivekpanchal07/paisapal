@@ -12,7 +12,7 @@ Ids are UUID text. Times are stored in UTC and shown in local time.
 | `accounts` | id, name, type (bank, cash, card, wallet), last_digits, opening_balance_paise, archived |
 | `categories` | id, name, icon, sort_order, archived |
 | `transactions` | id, type (expense, income, transfer), status (pending, sorted, ignored), account_id?, to_account_id?, amount_paise, my_share_paise, category_id?, merchant, note, occurred_at, source (sms, manual, split, settlement), reference_no?, sms_id?, refund_of_id?, shared_group_id?, shared_expense_id?, created_at, updated_at |
-| `sms_messages` | id, sender, body, received_at, parse_status (parsed, not_transaction, failed), content_hash (unique) |
+| `sms_messages` | id, sender, body, received_at, parse_status (parsed, not_transaction, failed), content_hash (unique), source (sms, notification, email), app? (package name of the app that showed the notification), merged_into? (the payment this message was joined to). The last three were added in version 3; older rows are `sms`. A message with both `merged_into` and a payment of its own was taken apart with Undo. A payment read from a notification also has `transactions.source = sms`, meaning "from a bank message". |
 | `merchant_rules` | id, merchant_key (unique), category_id, updated_at |
 | `budgets` | id, month (YYYY-MM), category_id? (empty = total), limit_paise |
 | `budget_alerts` | budget_id, threshold (80, 100), sent_at |

@@ -25,7 +25,12 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          ...testOverrides(db: db, start: '/setup', phone: phone),
+          ...testOverrides(
+            db: db,
+            start: '/setup',
+            phone: phone,
+            phoneAnswers: false,
+          ),
           permissionStateProvider.overrideWith((ref) async => state),
         ],
         child: const PaisaPalApp(),

@@ -81,6 +81,16 @@ class SmsMessages extends Table {
   DateTimeColumn get receivedAt => dateTime()();
   TextColumn get parseStatus => text().map(const SmsParseStatusConverter())();
   TextColumn get contentHash => text().unique()();
+  TextColumn get source =>
+      textEnum<MessageSource>().withDefault(const Constant('sms'))();
+
+  /// Package name of the app that showed the notification. Empty for SMS.
+  TextColumn get app => text().nullable()();
+
+  /// Set when this message is about a payment another message already made:
+  /// the id of that payment. After Undo it stays, and the message also has a
+  /// payment of its own, so the two are not taken for the same one again.
+  TextColumn get mergedInto => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

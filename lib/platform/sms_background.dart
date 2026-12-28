@@ -8,7 +8,8 @@ import '../data/drift_repositories.dart';
 import 'incoming_sms.dart';
 import 'notifications.dart';
 
-/// Started by android/.../SmsDartRunner.kt when an SMS arrives, with no
+/// Started by android/.../SmsDartRunner.kt when an SMS or a payment
+/// notification arrives, with no
 /// screen. Takes the messages, handles each one, and always says "done" so
 /// Android can stop the app again.
 @pragma('vm:entry-point')
@@ -31,6 +32,7 @@ Future<void> smsReceivedMain() async {
       final body = message['body'];
       final sentAt = message['sentAt'];
       final receivedAt = message['receivedAt'];
+      final app = message['app'];
       if (sender is! String ||
           body is! String ||
           sentAt is! int ||
@@ -47,6 +49,7 @@ Future<void> smsReceivedMain() async {
             receivedAt,
             isUtc: true,
           ),
+          app: app is String ? app : null,
         );
       } catch (_) {
         // Skip this message and carry on with the rest. Nothing is printed,

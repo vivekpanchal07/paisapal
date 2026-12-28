@@ -26,6 +26,7 @@ import '../features/friends/your_details_screen.dart';
 import '../features/payment/add_payment_screen.dart';
 import '../features/payment/all_payments_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/settings/app_notifications_screen.dart';
 import '../features/settings/restore_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/permissions_screen.dart';
@@ -58,6 +59,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/app-notifications',
+        builder: (context, state) => const AppNotificationsScreen(),
       ),
       GoRoute(
         path: '/restore',

@@ -363,6 +363,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 18),
+            // Design 46.
+            Text('Where payments come from', style: baloo(20, 700)),
+            const SizedBox(height: 8),
+            const _SourcesCard(),
+            const SizedBox(height: 18),
             Text('Accounts', style: baloo(20, 700)),
             const SizedBox(height: 8),
             AppCard(
@@ -447,6 +452,108 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               'Bank messages are read on this phone and never uploaded. Only '
               'bills you split are shared.',
               style: mukta(14, FontWeight.w400, color: AppColors.mutedText),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Design 46: bank SMS and other apps' notifications, and whether each is on.
+class _SourcesCard extends ConsumerStatefulWidget {
+  const _SourcesCard();
+
+  @override
+  ConsumerState<_SourcesCard> createState() => _SourcesCardState();
+}
+
+class _SourcesCardState extends ConsumerState<_SourcesCard> {
+  late final _lifecycle = AppLifecycleListener(onResume: _check);
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+    // Not during a build.
+    Future.microtask(_check);
+  }
+
+  void _check() {
+    if (!mounted) return;
+    ref
+      ..invalidate(permissionStateProvider)
+      ..invalidate(notificationAccessProvider);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Widget _row(String title, String about, String state, VoidCallback onTap) =>
+      InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 62),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: mukta(17, FontWeight.w700)),
+                    Text(
+                      about,
+                      style: mukta(
+                        14,
+                        FontWeight.w400,
+                        color: AppColors.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                state,
+                style: mukta(
+                  16,
+                  FontWeight.w700,
+                  color: state == 'Set up' ? AppColors.indigo : AppColors.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    String word(bool? on) => switch (on) {
+      true => 'On',
+      false => 'Set up',
+      null => '',
+    };
+    return AppCard(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            _row(
+              'Bank SMS',
+              'Reads new bank messages on this phone.',
+              word(ref.watch(permissionStateProvider).value?.smsGranted),
+              () => context.push('/setup'),
+            ),
+            const Divider(height: 17),
+            _row(
+              'App notifications',
+              'For payments your bank sends no SMS about.',
+              word(ref.watch(notificationAccessProvider).value),
+              () => context.push('/app-notifications'),
             ),
           ],
         ),

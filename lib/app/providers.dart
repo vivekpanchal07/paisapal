@@ -11,6 +11,7 @@ import '../data/export/excel_export.dart';
 import '../domain/budgets.dart';
 import '../platform/budget_alerts.dart';
 import '../domain/models.dart';
+import '../domain/payment_apps.dart';
 import '../domain/reports.dart';
 import '../domain/repositories.dart';
 import '../platform/incoming_sms.dart';
@@ -235,6 +236,55 @@ final notificationTestProvider = Provider<bool>(
 
 final platformBridgeProvider = Provider<PlatformBridge>(
   (ref) => const PlatformBridge(),
+);
+
+/// Whether Android lets PaisaPal see notifications. Invalidate to check again,
+/// for example after returning from the phone's settings.
+final notificationAccessProvider = FutureProvider<bool>(
+  (ref) => ref.watch(platformBridgeProvider).notificationAccess(),
+);
+
+/// The known payment apps on this phone and whether each is read. Bank apps
+/// start on, UPI apps off.
+final chosenAppsProvider =
+    AsyncNotifierProvider<ChosenApps, Map<PaymentApp, bool>>(ChosenApps.new);
+
+class ChosenApps extends AsyncNotifier<Map<PaymentApp, bool>> {
+  @override
+  Future<Map<PaymentApp, bool>> build() async {
+    final bridge = ref.watch(platformBridgeProvider);
+    final installed = await bridge.installedApps([
+      for (final a in paymentApps) a.package,
+    ]);
+    final chosen = await bridge.chosenApps();
+    final apps = {
+      for (final a in paymentApps)
+        if (installed.contains(a.package))
+          a: chosen?.contains(a.package) ?? a.isBank,
+    };
+    // Nothing is read until the list was opened once with access given.
+    if (chosen == null && await bridge.notificationAccess()) await _save(apps);
+    return apps;
+  }
+
+  Future<void> set(PaymentApp app, bool on) async {
+    final apps = {...?state.value, app: on};
+    state = AsyncData(apps);
+    await _save(apps);
+  }
+
+  Future<void> _save(Map<PaymentApp, bool> apps) =>
+      ref.read(platformBridgeProvider).chooseApps([
+        for (final MapEntry(key: a, value: on) in apps.entries)
+          if (on) a.package,
+      ]);
+}
+
+/// When the last payment notification was read.
+final lastNotificationProvider = StreamProvider<DateTime?>(
+  (ref) => ref
+      .watch(transactionRepositoryProvider)
+      .watchLastMessage(MessageSource.notification),
 );
 
 final phoneInfoProvider = FutureProvider<PhoneInfo>(

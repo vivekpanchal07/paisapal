@@ -9,7 +9,10 @@ import 'package:paisapal/domain/shared_repositories.dart';
 import 'package:paisapal/app/app_lock_providers.dart';
 import 'package:paisapal/platform/app_info.dart';
 import 'package:paisapal/platform/app_lock.dart';
+import 'package:paisapal/platform/permissions.dart';
 import 'package:paisapal/platform/platform_bridge.dart';
+import 'package:permission_handler/permission_handler.dart'
+    show PermissionStatus;
 
 import 'shared_fakes.dart';
 
@@ -44,6 +47,7 @@ List<Override> testOverrides({
   FakeLockBridge? lockBridge,
   FakeLockStore? lockStore,
   bool sync = false,
+  bool phoneAnswers = true,
 }) => [
   initialLocationProvider.overrideWithValue(start),
   databaseProvider.overrideWithValue(db),
@@ -58,6 +62,16 @@ List<Override> testOverrides({
   ),
   clockProvider.overrideWithValue(() => fakeNow),
   phoneInfoProvider.overrideWith((ref) async => phone),
+  // Settings shows both. Off for a test that has its own.
+  if (phoneAnswers) ...[
+    permissionStateProvider.overrideWith(
+      (ref) async => const PermissionState(
+        sms: PermissionStatus.granted,
+        notifications: PermissionStatus.granted,
+      ),
+    ),
+    notificationAccessProvider.overrideWith((ref) async => false),
+  ],
   cancelNotificationProvider.overrideWithValue(
     onCancelNotification ?? (_) async {},
   ),

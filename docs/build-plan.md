@@ -14,7 +14,7 @@ One step at a time. Review, run on a real phone, commit, then go on.
 - [x] **5. Friends.** Firebase set-up, Google sign-in, groups, people not on PaisaPal, invites, split screen, balances, settle by UPI, WhatsApp reminder, security rules with tests. Encrypted backup to Google Drive and restore (moved here from step 6).
 - [x] **6. Finish.** Reports, app lock, Excel export, signed release APK.
 - [ ] **7. Notification test.** From January 2027 banks may stop SMS for payments up to ₹500. A test build (`--dart-define=NOTIFICATION_TEST=true`) lists the payment notifications of bank, UPI and email apps, to see which can be read. Nothing is saved to Sort. Chats, SMS and RCS are left out.
-- [ ] **8. Payments from notifications.** Apps the user chooses, one payment from several sources counted once, settings screen. Needs a design and a database change first.
+- [ ] **8. Payments from notifications.** Apps the user chooses, one payment from several sources counted once with Undo, settings screens (designs 46 to 49). The main way to catch payments without an SMS: it needs no Google permission. Built with made-up messages; still to do: try it on a phone with bank apps, and tune the parser to their real wording.
 - [ ] **9. Payments from Gmail.** Optional. Read on the phone, only mail from known bank addresses.
 - [ ] **Later.** Push notifications, own server, iPhone.
 

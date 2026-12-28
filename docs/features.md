@@ -12,6 +12,8 @@
 - Drop duplicates: same reference number, or same amount, account and direction within a few minutes. When unsure, ask instead of dropping.
 
 ### Personal money
+- **App notifications** (Settings › Where payments come from, designs 46 to 48): off until the user gives Android's Notification access. Reads only the chosen apps: Axis Bank, HDFC Bank and slice start on; Google Pay and PhonePe start off. Only notifications about a payment are kept, on the phone. Notifications from before it was turned on are not added.
+- **Counted once** (design 49): a message from another place (SMS, or another app) with the same amount and direction within 10 minutes is the same payment, unless the account or reference number differs. It adds a missing shop or account. The payment shows each message, with Undo, which gives the second one its own payment in Sort. Two messages from the same place still ask "Same payment?".
 - **Accounts** (Settings › Accounts, design 42): bank, cash, credit card, wallet. Banks and cards also appear by themselves from SMS. Add, rename and archive; a name is used once, and so are the last digits within a type. An archived account is not offered and leaves the budget page, but keeps its old payments and still takes its own SMS. The last active account cannot be archived.
 - **Add payment** (Home, design 43): an expense, money in or a transfer, with its account. Only an expense is spending. A transfer to a credit card is a card bill.
 - **"Same payment?"** When a bank SMS has the same amount and direction as a payment typed in within a day, and the account fits (or it was left on Cash), the app asks. Yes keeps the typed payment with its category, gives it the bank's account, and counts it once. A typed transfer covers both of its messages. It also asks the other way round: typing in a payment that a sorted bank SMS or a group bill already covers asks before adding a second one. Changing a typed payment's amount, account or date asks too; Yes removes the typed one and keeps the other. A bill I paid and added in a group without picking its payment is matched too, with a bank SMS or a typed payment of the same amount within a day: the payment is kept and becomes the bill's, so only my share counts.
@@ -65,7 +67,7 @@
 - Release builds are signed with PaisaPal's own key; see `docs/release.md`.
 
 ## Later
-Reading notifications as a second source next to SMS (bank alerts sent as RCS in Google Messages, and GPay, PhonePe, Paytm and bank-app notifications), because some banks send fewer SMS. Push notifications (FCM), own server, recurring bills, savings goals, EMIs, receipt scanning, family budget, iPhone.
+Bank alerts sent as RCS in Google Messages. Payments from Gmail (step 9). Push notifications (FCM), own server, recurring bills, savings goals, EMIs, receipt scanning, family budget, iPhone.
 
 ## Not designed yet
 Dark mode. Small states (loading, error, empty) follow point 4 of "When something is not designed" in `docs/design.md`.

@@ -123,17 +123,31 @@ class PlatformBridge {
     ];
   }
 
-  // ---- Notification test (step 7), only in a test build --------------------
-
-  /// Makes PaisaPal show up in Android's "Notification access" list.
-  Future<void> startNotificationTest() =>
-      _channel.invokeMethod('startNotificationTest');
+  // ---- Payment notifications of other apps ---------------------------------
 
   Future<bool> notificationAccess() async =>
       await _channel.invokeMethod<bool>('notificationAccess') ?? false;
 
   Future<void> openNotificationAccess() =>
       _channel.invokeMethod('openNotificationAccess');
+
+  /// Package names of the apps to read. Null before the first choice.
+  Future<List<String>?> chosenApps() =>
+      _channel.invokeListMethod<String>('chosenApps');
+
+  Future<void> chooseApps(List<String> packages) =>
+      _channel.invokeMethod('chooseApps', packages);
+
+  /// Of [packages], the ones on this phone.
+  Future<List<String>> installedApps(List<String> packages) async =>
+      await _channel.invokeListMethod<String>('installedApps', packages) ??
+      const [];
+
+  // ---- Notification test (step 7), only in a test build --------------------
+
+  /// Keeps payment notifications of all apps for a week.
+  Future<void> startNotificationTest() =>
+      _channel.invokeMethod('startNotificationTest');
 
   /// Newest first. Kept on this phone for a week.
   Future<List<SeenNotification>> testNotifications() async {

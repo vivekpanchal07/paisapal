@@ -120,13 +120,30 @@ abstract interface class TransactionRepository {
   /// recognised. Set [fromInbox] when it was read from the phone's inbox:
   /// some phones store slightly different times there, so the text and the
   /// time it arrived are compared too.
+  ///
+  /// For a notification, [app] is the package name of the app that showed it.
+  /// One that is not a payment is not kept. A message from another place with
+  /// the same amount and direction within 10 minutes is the same payment: it
+  /// is joined to that one ([undoMerge] takes it apart).
   Future<SmsSaveResult> saveSms({
     required String sender,
     required String body,
     required DateTime sentAt,
     required DateTime receivedAt,
     bool fromInbox = false,
+    MessageSource source = MessageSource.sms,
+    String? app,
   });
+
+  /// "Undo" on a payment counted once: the message gets a payment of its own,
+  /// waiting in Sort.
+  Future<void> undoMerge(String messageId);
+
+  /// "Count once" after an undo, while the second payment still waits.
+  Future<void> mergeAgain(String messageId);
+
+  /// When the last payment came from [source].
+  Stream<DateTime?> watchLastMessage(MessageSource source);
 
   /// The user picked a category for a pending transaction.
   Future<void> sortInto(String transactionId, String categoryId);
