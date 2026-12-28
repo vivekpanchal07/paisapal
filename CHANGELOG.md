@@ -1,15 +1,15 @@
 # What's new
 
-## 1.4.0 (not released yet)
+## 1.4.0-beta.1 (test version, 28 December 2026)
+
+For friends who want to help test. 1.3.0 is still the normal release. Back up first: once updated, you cannot simply go back to 1.3.0.
 
 - Settings › Where payments come from: PaisaPal can read payment notifications from Axis Bank, HDFC Bank, slice, Google Pay and PhonePe, for payments your bank sends no SMS about. Off until you turn it on. You choose the apps.
 - It can also read the Gmail app's notifications of bank payment emails, without any Google permission. Off until you turn it on.
-- PaisaPal can also find payments in emails from Axis Bank (cards) and slice, if you allow Gmail. Mail is read on your phone, and only the payment is kept.
+- PaisaPal can also find payments in emails from Axis Bank (cards) and slice, if you allow Gmail. Mail is read on your phone, and only the payment is kept. Not ready to use in this beta; leave it off.
 - A payment that comes from more than one of these counts once. Open the payment to undo that.
-
-## 1.3.1 (not released yet)
-
 - Changing a payment you typed in so that it matches one already there now asks "Same payment?" too.
+- Still being tested: the wording of real notifications. Some payments may be missed or have no shop name.
 
 ## 1.3.0 (28 December 2026)
 

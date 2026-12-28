@@ -34,6 +34,13 @@ Then refresh `android/app/google-services.json` with `flutterfire configure`. Th
 
 The download links need exactly that tag and file name.
 
+## Making a beta
+A beta lets friends test before a release. It has the same steps, with these differences:
+- Version `1.5.0-beta.1+11`, tag `v1.5.0-beta.1`, file `PaisaPal-1.5.0-beta.1.apk`. The number after `+` still goes up every time.
+- On GitHub, tick **Set as a pre-release**, so the last full release stays "Latest".
+- On the website and in the README, change only the beta section. The main download button stays on the last full release.
+- Each full release needs a higher number after `+` than its betas, so it installs over them.
+
 ## The website
 `site/` is the user guide with a download button, at https://vivekpanchal07.github.io/paisapal/. `.github/workflows/pages.yml` publishes it each time a change to it is pushed to `master`. The APK is not kept in git; it is attached to the GitHub release.
 
