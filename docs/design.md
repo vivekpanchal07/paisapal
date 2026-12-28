@@ -4,17 +4,47 @@ Match `design/screens/`. Open `design/html/*.html` in a browser for exact sizes 
 Names and amounts in the designs are samples, not defaults.
 
 The live design is the user's "PaisaPal app design" canvas: https://claude.ai/artifact/K1KirDnn2NKZDor91UGuKj
-It is private to the user. `design/` is an exported copy of screens 0 to 6 and 37 to 45; 7 to 36 are only on the canvas. Sample emails are changed to `example.com` in the copy. If you can open the canvas and it differs from `design/`, ask which one is right.
+It is private to the user. `design/` is an exported copy of screens 0 to 45. Sample names, emails and UPI IDs may be changed in the copy, because the repository is public. If you can open the canvas and it differs from `design/`, ask which one is right.
 
 ## Agreed screens
 | File | Screen |
 |---|---|
 | `1-home` | Home |
-| `2-sort-message` | Sort a message |
+| `2-sort-message` | Sort a message (replaced by 23) |
 | `3-split-bill` | Split the bill |
 | `4-budgets` | Budgets tab, with Accounts (updated 24 Dec 2026) |
 | `5-friends-groups` | Friends and groups |
 | `6-edit-budget` | Edit budget, opened from Edit on the Budgets tab (added 24 Dec 2026) |
+| `7-sign-in` | Sign in |
+| `8-your-details` | Your details |
+| `9-new-group` | New group (40 adds "Add people") |
+| `10-add-person` | Someone not on PaisaPal |
+| `11-join-with-code` | Join with a code |
+| `12-group` | Group page |
+| `13-settle-up` | Settle up |
+| `14-settings` | Settings (28, 36, 41 and 42 add to it) |
+| `15-restore-backup` | Restore backup |
+| `16-home-settings` | Home header with Settings |
+| `17-split-tab-add-friend` | Split tab with Add friend (replaced by 21) |
+| `18-add-friend` | Add a friend (replaced by 22) |
+| `19-friend` | Friend page |
+| `20-split-with-friend` | Split it with one friend |
+| `21-split-tab-enter-code` | Split tab with Enter code |
+| `22-add-friend-code` | Add a friend with Enter their code |
+| `23-sort-arrows-ignore` | Sort with arrows and Ignore |
+| `24-sort-list` | Sort tab: waiting list |
+| `25-test-a-message` | Test a message |
+| `26-archive-group` | Archive a group |
+| `27-archived` | Archived groups and friends |
+| `28-settings-about` | Settings with About |
+| `29-edit-sms-payment` | Edit a payment from SMS |
+| `30-edit-cash-expense` | Edit a cash expense (43 has the newer form) |
+| `31-categories` | Categories: add, rename, archive |
+| `32-budgets-reports` | Budgets header with Reports |
+| `33-reports` | Reports |
+| `34-report-category` | One category in a month |
+| `35-app-lock` | App lock |
+| `36-settings-privacy-excel` | Settings: App lock and Excel export |
 | `37-find-friend` | Add a friend: found by email |
 | `38-find-friend-not-found` | Add a friend: not on PaisaPal |
 | `39-friend-requests` | Split tab with friend requests |

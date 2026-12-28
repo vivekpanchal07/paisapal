@@ -69,4 +69,4 @@ Reading notifications as a second source next to SMS (bank alerts sent as RCS in
 
 ## Not designed yet
 Dark mode. Small states (loading, error, empty) follow point 4 of "When something is not designed" in `docs/design.md`.
-Ask the user before building anything else that is not in `design/` or on the design canvas.
+Ask the user before building anything else that is not in `design/`.
