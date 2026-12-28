@@ -27,16 +27,14 @@ Then refresh `android/app/google-services.json` with `flutterfire configure`. Th
 2. Add the version to `CHANGELOG.md`, and update **Install** and **Releases** in `README.md` and **What's new** in the user guide.
 3. `dart format .`, `flutter analyze`, `flutter test`.
 4. `flutter build apk --release`. The file is `build/app/outputs/flutter-apk/app-release.apk`.
-5. Commit, then tag that commit: `git tag -a v1.1.1 -m "PaisaPal 1.1.1"`.
-6. Rename a copy of the file to show its version, such as `PaisaPal-1.1.1.apk`, and share it. It installs over any release from 1.1.0 on.
+5. In `site/index.html`, change the version, date, size, What's new and both download links.
+6. Commit, then tag that commit and push both: `git tag -a v1.1.1 -m "PaisaPal 1.1.1"`, then `git push origin master v1.1.1`.
+7. On GitHub, open Releases › Draft a new release, choose the tag, attach the APK named `PaisaPal-1.1.1.apk`, and publish. It installs over any release from 1.1.0 on.
 
-## The download page
-`site/` is the public page: the user guide with a download button. Its links are relative, so it works on any static host.
-1. Copy the new APK to `site/PaisaPal-<version>.apk` and remove the old one. Git ignores it here.
-2. In `site/index.html`, change the version, date, size, What's new and both download links.
-3. Publish only the contents of `site/`, in a public repository of its own. Never make this repository public for it.
+The download links need exactly that tag and file name.
 
-GitHub refuses files over 100 MB.
+## The website
+`site/` is the user guide with a download button, at https://vivekpanchal07.github.io/paisapal/. `.github/workflows/pages.yml` publishes it each time a change to it is pushed to `master`. The APK is not kept in git; it is attached to the GitHub release.
 
 ## Moving from the debug key (once, in version 1.1.0)
 Builds before 1.1.0 were signed with the debug key. Android will not update an app signed with another key, so each phone does this once:

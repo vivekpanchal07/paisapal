@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://claude.ai/artifact/HQZSJcto8ydJZE6f43LEHJ">User guide</a> ·
-  <a href="#install">Install</a> ·
+  <a href="https://vivekpanchal07.github.io/paisapal/">User guide</a> ·
+  <a href="https://github.com/vivekpanchal07/paisapal/releases/download/v1.1.0/PaisaPal-1.1.0.apk">Download</a> ·
   <a href="CHANGELOG.md">What's new</a> ·
   <a href="#for-developers">For developers</a>
 </p>
@@ -40,9 +40,9 @@ You pay as usual. PaisaPal reads the bank SMS and asks "₹450 at Swiggy. Which 
 
 **Current release: 1.1.0** (25 December 2026). Needs Android 7.0 or later.
 
-PaisaPal is shared privately as an APK file and is not on the Play Store.
+PaisaPal is installed from an APK file and is not on the Play Store.
 
-1. Open the APK you were sent. If Android asks, allow **Install unknown apps**.
+1. On your phone, [download PaisaPal 1.1.0](https://github.com/vivekpanchal07/paisapal/releases/download/v1.1.0/PaisaPal-1.1.0.apk) and open the file. If Android asks, allow **Install unknown apps**.
 2. Open PaisaPal and allow **SMS** and **Notifications**.
 3. On OnePlus, Oppo, Realme, Xiaomi or Vivo, also turn on **Auto-start** and set battery use to **No restrictions**.
 4. Set a monthly budget. That's it.
@@ -51,7 +51,7 @@ PaisaPal is shared privately as an APK file and is not on the Play Store.
 
 **Coming from a version before 1.1.0?** Android will say "App not installed", because the signing key changed. Do this once: back up in Settings, uninstall, install 1.1.0, then restore.
 
-The [user guide](https://claude.ai/artifact/HQZSJcto8ydJZE6f43LEHJ) covers every screen, with answers to common problems.
+The [user guide](https://vivekpanchal07.github.io/paisapal/) covers every screen, with answers to common problems.
 
 ## Your data
 
