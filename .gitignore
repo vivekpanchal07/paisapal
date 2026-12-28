@@ -53,3 +53,6 @@ ui-debug.log
 
 # Widget Preview related
 .widget_preview/
+
+# The APK beside the download page is published, not kept in this repo
+/site/*.apk

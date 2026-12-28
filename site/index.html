@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PaisaPal: download and guide</title>
+<meta name="description" content="PaisaPal is an Android app for expenses, budgets and splitting bills. Download it and learn how it works.">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Mukta:wght@400;600;700&display=swap">
+<style>
+/* Layout: an illustrated handbook in five parts; each stop is words beside a small phone. */
+:root {
+  --bg: #F4F3FA; --fg: #211C4E; --muted: #5F5A85; --card: #FFFFFF; --line: #DCD9EE;
+  --accent: #FFB31A; --indigo: #3730A3; --step: #211C4E; --step-fg: #FFFFFF; --note: #FFF3D6; --note-line: #F2D38A;
+  /* The phones always show the app as it looks: light. */
+  --ph-bg: #F4F3FA; --ph-ink: #211C4E; --ph-card: #FFFFFF; --ph-soft: #E4E2F4; --ph-muted: #5F5A85;
+  --ph-gold: #FFB31A; --ph-pal: #BDB8FF; --ph-shared: #FF7A45; --ph-indigo: #3730A3; --ph-rust: #B93A0B; --ph-tab: #FFE3A8;
+  --display: 'Baloo 2', 'Trebuchet MS', sans-serif;
+  --body: 'Mukta', 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15122E; --fg: #EDEBFA; --muted: #B3AEDB; --card: #211C4E; --line: #3A3470;
+  --step: #FFB31A; --step-fg: #211C4E; --indigo: #C9C4FF; --note: #2B2547; --note-line: #6B5A2A; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15122E; --fg: #EDEBFA; --muted: #B3AEDB; --card: #211C4E; --line: #3A3470;
+  --step: #FFB31A; --step-fg: #211C4E; --indigo: #C9C4FF; --note: #2B2547; --note-line: #6B5A2A; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.55 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 900px; margin: 0 auto; padding-block: 40px 64px; display: flex; flex-direction: column; gap: 52px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.12; }
+h1 { font-size: clamp(38px, 7.5vw, 58px); font-weight: 800; letter-spacing: -1px; }
+h2 { font-size: 27px; font-weight: 700; }
+h3 { font-size: 19px; font-weight: 700; }
+p { margin: 0; max-width: 64ch; }
+a { color: var(--indigo); }
+.lead { font-size: 20px; color: var(--muted); margin-top: 10px; }
+.hero { display: flex; flex-direction: column; gap: 18px; }
+.badge { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+.logo { width: 44px; height: 44px; border-radius: 12px; background: var(--accent); color: #211C4E;
+  display: grid; place-items: center; font: 800 26px/1 var(--display); }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pills span, .pills a { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px;
+  font-size: 15px; font-weight: 600; color: var(--fg); text-decoration: none; }
+.pills a:hover, .pills a:focus-visible { border-color: var(--indigo); }
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.download { background: var(--accent); color: #211C4E; font: 700 20px/1.2 var(--display); text-decoration: none; border-radius: 16px; padding: 15px 26px; }
+.download:hover { filter: brightness(1.06); }
+.download:focus-visible { outline: 3px solid var(--indigo); outline-offset: 3px; }
+.get span { color: var(--muted); font-size: 15px; }
+.toc-label { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+.part { display: flex; flex-direction: column; gap: 40px; scroll-margin-top: 16px; }
+.part-head { border-top: 2px solid var(--fg); padding-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+.part-head .k { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.part-head h2 { font-size: 34px; font-weight: 800; }
+
+.stop { display: grid; grid-template-columns: minmax(0, 1fr) 234px; gap: 32px; align-items: start; }
+.stop.flip { grid-template-columns: 234px minmax(0, 1fr); }
+.stop.flip .words { order: 2; }
+.stop.solo { grid-template-columns: minmax(0, 1fr); }
+.words { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.title { display: flex; align-items: center; gap: 12px; }
+.num { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--step); color: var(--step-fg);
+  display: grid; place-items: center; font: 800 17px/1 var(--display); }
+.words ul, .words ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 5px; max-width: 64ch; }
+.words b { font-weight: 700; }
+.tip { font-size: 15px; color: var(--muted); }
+.note { background: var(--note); border: 1px solid var(--note-line); border-radius: 14px; padding: 12px 14px; font-size: 16px; max-width: 64ch; }
+.note b { font-weight: 700; }
+.sum { font-family: var(--display); font-weight: 700; font-size: 18px; }
+.qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.qa div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.qa div b { font-weight: 700; }
+.qa div span { font-size: 15px; color: var(--muted); }
+@media (max-width: 680px) {
+  .stop, .stop.flip { grid-template-columns: minmax(0, 1fr); }
+  .stop.flip .words { order: 0; }
+  .phone { justify-self: center; }
+  .qa { grid-template-columns: minmax(0, 1fr); }
+}
+
+details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+details + details { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 700; }
+summary:focus-visible { outline: 2px solid var(--indigo); outline-offset: 3px; border-radius: 4px; }
+details p { margin-top: 8px; color: var(--muted); }
+
+/* ---- The little phones ---- */
+.phone { width: 220px; max-width: 100%; aspect-ratio: 9 / 18; border-radius: 30px; border: 7px solid #211C4E;
+  background: var(--ph-bg); color: var(--ph-ink); overflow: hidden; display: flex; flex-direction: column;
+  font: 12px/1.35 var(--body); box-shadow: 0 18px 40px -22px rgba(33, 28, 78, .55); }
+.ph-body { flex: 1; padding: 14px 12px 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.ph-tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--ph-card); padding: 6px; gap: 4px;
+  font-size: 10px; font-weight: 700; text-align: center; color: var(--ph-muted); }
+.ph-tabs span { padding: 6px 0; border-radius: 10px; }
+.ph-tabs .on { background: var(--ph-tab); color: var(--ph-ink); }
+.big { font: 800 34px/1 var(--display); letter-spacing: -1px; }
+.mid { font: 700 15px/1.1 var(--display); }
+.sm { font-size: 10.5px; color: var(--ph-muted); }
+.card { background: var(--ph-card); border-radius: 12px; padding: 8px 10px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.btn { border-radius: 10px; padding: 7px 4px; text-align: center; font-weight: 700; font-size: 11px; }
+.ink { background: var(--ph-ink); color: #FFFFFF; } .gold { background: var(--ph-gold); }
+.shared { background: var(--ph-shared); } .soft { background: var(--ph-soft); } .white { background: var(--ph-card); }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: var(--ph-soft); border-radius: 9px; padding: 2px; }
+.grid4 span { text-align: center; padding: 5px 0; border-radius: 7px; font-weight: 600; font-size: 10px; }
+.grid4 .on { background: var(--ph-card); }
+.cat { background: var(--ph-card); border-radius: 9px; padding: 9px 0; text-align: center; font-weight: 600; font-size: 11px; }
+.cat.on { background: var(--ph-gold); }
+.bubble { background: var(--ph-soft); border-radius: 12px 12px 12px 3px; padding: 7px 9px; font-size: 10.5px; }
+.head { margin: -14px -12px 0; padding: 14px 12px 12px; border-radius: 0 0 18px 18px; }
+.head.inkbg { background: var(--ph-ink); color: #FFFFFF; } .head.palbg { background: var(--ph-pal); }
+.bar { height: 7px; border-radius: 4px; background: var(--ph-soft); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ph-ink); border-radius: 4px; }
+.bar i.warn { background: var(--ph-shared); } .bar i.over { background: var(--ph-rust); }
+.notif { background: #FFFFFF; border-radius: 14px; padding: 9px 10px; box-shadow: 0 6px 18px -10px rgba(0,0,0,.4); }
+.chips { display: flex; gap: 5px; margin-top: 6px; }
+.chips span { flex: 1; text-align: center; border-radius: 8px; padding: 5px 0; font-weight: 700; font-size: 10.5px; background: var(--ph-soft); }
+.lock { background: #2B2560; }
+.in { color: var(--ph-indigo); font-weight: 700; } .out { color: var(--ph-rust); font-weight: 700; }
+.arrow { width: 26px; height: 26px; border-radius: 8px; background: var(--ph-card); display: grid; place-items: center; font-weight: 800; }
+.field { background: var(--ph-card); border-radius: 9px; padding: 7px 9px; font-weight: 600; }
+.lbl { font-size: 10.5px; font-weight: 700; margin-bottom: -4px; }
+.line { border-top: 1px solid #DCD9EE; padding-top: 6px; }
+
+footer { border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column; gap: 8px; }
+footer p { color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="badge"><img src="icon.png" width="44" height="44" alt="" style="border-radius:12px">PaisaPal</div>
+    <div>
+      <h1>Your money, sorted from your bank SMS</h1>
+      <p class="lead">Pay the way you always do. PaisaPal reads the bank message, asks one quick question, and keeps your budget and your friends' bills in order. This guide shows every part of the app, from the first tap to the handy extras.</p>
+    </div>
+    <div class="get">
+      <a class="download" href="PaisaPal-1.1.0.apk" download>Download for Android</a>
+      <span>Version 1.1.0 · 70 MB · Android 7.0 or later</span>
+    </div>
+    <div class="pills"><span>SMS read on your phone</span><span>Only your share counts</span></div>
+    <div>
+      <div class="toc-label">In this guide</div>
+      <nav class="pills" aria-label="Contents" style="margin-top:6px">
+        <a href="#start">1. Getting started</a>
+        <a href="#everyday">2. Every day</a>
+        <a href="#plan">3. Budgets</a>
+        <a href="#friends">4. Friends</a>
+        <a href="#safe">5. Privacy and backup</a>
+        <a href="#help">Questions</a> <a href="#new">What's new</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============ PART 1 ============ -->
+  <section class="part" id="start">
+    <div class="part-head"><span class="k">Part 1</span><h2>Getting started</h2></div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">1</div><h3>Install the app</h3></div>
+        <ol>
+          <li>On your Android phone, <a href="PaisaPal-1.1.0.apk" download>download PaisaPal</a> and open the file.</li>
+          <li>If Android blocks it, tap <b>Settings</b> and allow <b>Install unknown apps</b> for that app, then go back and tap <b>Install</b>.</li>
+          <li>Open PaisaPal. It starts with two permissions.</li>
+        </ol>
+        <p class="tip">PaisaPal isn't on the Play Store; you install it from this page. To update, download the new version here and install it over the old one. Your data stays. Settings › About shows which version you have.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Permission screen asking for SMS and notifications">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:8px">Two quick permissions</div>
+          <div class="card"><b>Read bank SMS</b><div class="sm">To spot payments. Messages are read on this phone.</div></div>
+          <div class="card"><b>Notifications</b><div class="sm">To ask "Which category?" right after you pay.</div></div>
+          <div class="card"><b>Phone settings</b><div class="sm">Turn on Auto-start so PaisaPal hears every SMS.</div><div class="btn soft" style="margin-top:5px">Open auto-start settings</div></div>
+          <div style="flex:1"></div>
+          <div class="btn gold" style="padding:10px">Allow</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">2</div><h3>Let it work in the background</h3></div>
+        <p>Tap <b>Allow</b> for <b>SMS</b> and <b>Notifications</b>. That's how PaisaPal notices each payment, even when the app is closed.</p>
+        <p>On <b>OnePlus, Oppo, Realme, Xiaomi or Vivo</b> phones, also tap <b>Open auto-start settings</b>. Turn Auto-start on for PaisaPal and set its battery use to <b>No restrictions</b>. Without it, the phone may stop PaisaPal from hearing new messages.</p>
+        <p><b>Can't allow SMS?</b> Newer Android versions block it for apps installed from a file. Open the phone's Settings › Apps › PaisaPal, tap the three dots at the top right, choose <b>Allow restricted settings</b>, then try again.</p><div class="note"><b>Your messages stay private.</b> Bank SMS are read on your phone and never sent to us or your friends. OTPs, offers and balance alerts are skipped. The only copy that leaves your phone is inside your own locked <a href="#safe">backup</a>, if you make one.</div>
+      </div>
+      <div class="phone" role="img" aria-label="The four tabs of the app">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:8px">Four tabs</div>
+          <div class="card"><b>Home</b><div class="sm">Safe to spend today and recent payments</div></div>
+          <div class="card"><b>Sort</b><div class="sm">Payments waiting for a category</div></div>
+          <div class="card"><b>Budgets</b><div class="sm">Limits, alerts and your accounts</div></div>
+          <div class="card"><b>Split</b><div class="sm">Friends, groups and who owes whom</div></div>
+          <div class="sm" style="text-align:center">Back from any tab takes you Home. Back on Home closes the app.</div>
+        </div>
+        <div class="ph-tabs"><span class="on">Home</span><span>Sort</span><span>Budgets</span><span>Split</span></div>
+      </div>
+    </div>
+
+    <div class="stop solo">
+      <div class="words">
+        <div class="title"><div class="num">3</div><h3>Set a monthly budget first</h3></div>
+        <p>Home says <b>Set a monthly budget</b> until you do. Tap it, type what you want to spend in a month, and save. You can add category limits now or later (see <a href="#plan">Budgets</a>). Splitting with friends needs a Google sign-in, but everything else works without one.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PART 2 ============ -->
+  <section class="part" id="everyday">
+    <div class="part-head"><span class="k">Part 2</span><h2>Every day: pay, then tap once</h2></div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">4</div><h3>Answer the notification</h3></div>
+        <p>A few seconds after you pay by UPI or card, PaisaPal asks: <b>"₹450 at Swiggy. Which category?"</b></p>
+        <ul>
+          <li>Tap the <b>suggested category</b> to save it. Done.</li>
+          <li>Tap <b>Split</b> if friends owe you part of it.</li>
+          <li>Tap <b>More</b> to open it in the app and choose any category.</li>
+        </ul>
+        <p class="tip">Ignore the notification and nothing is lost. The payment waits on the Sort tab, and Home shows how many are waiting.</p>
+      </div>
+      <div class="phone lock" role="img" aria-label="Lock screen notification with category buttons">
+        <div class="ph-body" style="color:#FFFFFF">
+          <div style="text-align:center;margin-top:18px;font:800 40px/1 var(--display)">9:41</div>
+          <div class="sm" style="text-align:center;color:#D5D2F7">Wednesday, 23 December</div>
+          <div style="flex:1"></div>
+          <div class="notif" style="color:var(--ph-ink)">
+            <div class="sm">PaisaPal · now</div>
+            <b>₹450 at Swiggy. Which category?</b>
+            <div class="chips"><span>Food</span><span>Split</span><span>More</span></div>
+          </div>
+          <div style="height:30px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">5</div><h3>Sort what's waiting</h3></div>
+        <p>The <b>Sort</b> tab opens on <b>To sort</b>: every waiting payment with its amount and time, and the ones you sorted lately below. Tap one, or <b>Start sorting</b> to go through them in order. Each shows its bank message, so you can see what it was.</p>
+        <ul>
+          <li><b>‹ ›</b> arrows move between waiting payments without saving anything. "2 of 3 to sort" tells you where you are.</li>
+          <li>Pick a <b>category</b>, then <b>Save as mine</b>. The next waiting payment opens by itself.</li>
+          <li>Tick <b>Always use Food for Spice Court</b> and next time that shop already has Food picked. You still confirm it.</li>
+          <li><b>Split it</b> shares the bill with a friend or a group (see <a href="#friends">Friends</a>).</li>
+          <li><b>Ignore, not an expense</b> sets it aside. PaisaPal asks what it was: a transfer to your own account, a credit card bill, or something else. None of these count as spending.</li>
+        </ul>
+      </div>
+      <div class="phone" role="img" aria-label="Sort screen with arrows, categories and buttons">
+        <div class="ph-body">
+          <div class="row"><div class="arrow">‹</div><b>2 of 3 to sort</b><div class="arrow">›</div></div>
+          <div class="bubble">Rs 2,400.00 debited from A/c XX4821 to SPICE COURT via UPI.</div>
+          <div><div class="big">₹2,400</div><div class="sm">Spice Court, yesterday, UPI</div></div>
+          <div class="mid">Which category?</div>
+          <div class="grid3"><div class="cat on">Food</div><div class="cat">Groceries</div><div class="cat">Travel</div><div class="cat">Shopping</div><div class="cat">Bills</div><div class="cat">Fun</div></div>
+          <div class="sm" style="color:var(--ph-ink)">☑ Always use Food for Spice Court</div>
+          <div class="grid2"><div class="btn shared">Split it</div><div class="btn ink">Save as mine</div></div>
+          <div class="btn soft">Ignore, not an expense</div>
+        </div>
+        <div class="ph-tabs"><span>Home</span><span class="on">Sort</span><span>Budgets</span><span>Split</span></div>
+      </div>
+    </div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">6</div><h3>Questions PaisaPal may ask</h3></div>
+        <p>PaisaPal never counts money twice. When a message looks like one of these, it asks first, with one tap to answer:</p>
+        <div class="qa">
+          <div><b>Same payment?</b><span>Two messages for one payment, like an SMS from both your bank and the card. Tap Same payment and one is set aside.</span></div>
+          <div><b>Looks like a transfer</b><span>Money moved between two of your own accounts. It isn't spending or income.</span></div>
+          <div><b>Credit card bill</b><span>Paying off your card. You already counted the shopping when you made it.</span></div>
+          <div><b>Refund of which payment?</b><span>Money back from a shop. Link it to the payment and that spending goes down.</span></div>
+          <div><b>Settle-up?</b><span>The bank SMS for money you recorded paying a friend. It's matched, not counted again.</span></div>
+          <div><b>Money in</b><span>Salary or money from someone. Tap Save as money in. It never lowers your spending.</span></div>
+        </div>
+        <p class="tip">Not right? Tap <b>No</b> or <b>Different</b> and sort it as usual.</p>
+      </div>
+      <div class="phone" role="img" aria-label="A transfer question card on the Sort screen">
+        <div class="ph-body">
+          <div class="row"><div class="arrow">‹</div><b>1 of 2 to sort</b><div class="arrow">›</div></div>
+          <div class="bubble">Rs 5,000.00 debited from A/c XX4821. Credited to A/c XX7777.</div>
+          <div><div class="big">₹5,000</div><div class="sm">today, transfer</div></div>
+          <div class="card">
+            <b>Looks like a transfer from Bank ••4821 to Bank ••7777. It will not count as spending.</b>
+            <div class="grid2" style="margin-top:7px"><div class="btn soft">Yes, transfer</div><div class="btn soft">No</div></div>
+          </div>
+        </div>
+        <div class="ph-tabs"><span>Home</span><span class="on">Sort</span><span>Budgets</span><span>Split</span></div>
+      </div>
+    </div>
+
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">7</div><h3>Paid in cash?</h3></div>
+        <p>Cash leaves no SMS. On Home, tap <b>Add cash expense</b>, type the amount, pick a category and <b>Save</b>. It counts in your budget straight away.</p>
+        <p class="tip">Want to see how PaisaPal reads a message? On the Sort tab, tap <b>Test a message</b> at the top right and paste one in. If it's a payment, it's saved to your Sort list like any other.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Cash expense screen">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:8px">Cash expense</div>
+          <div class="lbl">Amount in rupees</div>
+          <div class="field" style="font:800 22px/1.2 var(--display)">₹120</div>
+          <div class="mid">Which category?</div>
+          <div class="grid3"><div class="cat">Food</div><div class="cat">Groceries</div><div class="cat on">Travel</div><div class="cat">Shopping</div><div class="cat">Bills</div><div class="cat">Fun</div></div>
+          <div style="flex:1"></div>
+          <div class="btn gold" style="padding:10px">Save</div>
+        </div>
+      </div>
+    </div>
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">8</div><h3>Fix a mistake</h3></div>
+        <p>Picked the wrong category? Tap the payment under <b>Recent</b> on Home, or <b>Recently sorted</b> on the Sort tab.</p>
+        <ul>
+          <li><b>From a bank SMS:</b> change the category, add a note like "Birthday dinner", <b>Split it with friends</b> if you forgot, or <b>Ignore</b> it if it wasn't spending. The amount stays as your bank sent it.</li>
+          <li><b>Cash you typed in:</b> change the amount, what it was for, the date or the category, then <b>Save changes</b>. Or <b>Delete this expense</b>; it asks first.</li>
+        </ul>
+        <p class="tip">Your budget and Safe to spend update straight away.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Payment screen with category grid and Save">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:4px">Payment</div>
+          <div><div class="big">₹2,400</div><div class="sm">Spice Court, 22 Dec, UPI</div></div>
+          <div class="sm">The amount comes from your bank message.</div>
+          <div class="lbl">Note (optional)</div>
+          <div class="field">Birthday dinner</div>
+          <div class="mid">Category</div>
+          <div class="grid3"><div class="cat">Food</div><div class="cat">Groceries</div><div class="cat">Travel</div><div class="cat">Shopping</div><div class="cat">Bills</div><div class="cat on">Fun</div></div>
+          <div class="btn shared">Split it with friends</div>
+          <div class="btn ink" style="padding:9px">Save</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">9</div><h3>Make the categories yours</h3></div>
+        <p>PaisaPal starts with Food, Groceries, Travel, Shopping, Bills and Fun. Change them any way you like:</p>
+        <ul>
+          <li><b>Add one while sorting:</b> tap <b>+ New</b> at the end of the category buttons, type a name like "Gifts", and it's picked straight away.</li>
+          <li><b>Rename:</b> Settings (the gear on Home) › <b>Categories</b> › <b>Edit</b>. Before you save, it tells you how many payments the new name will change.</li>
+          <li><b>Archive</b> one you don't use. It stops showing when you sort, old payments keep it, and <b>Bring back</b> restores it.</li>
+        </ul>
+        <p class="tip">Give a new category a limit in Budgets › Edit.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Rename category sheet showing how many payments change">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:4px">Categories</div>
+          <div class="card"><div class="row"><b>Food</b><span class="sm in">Edit</span></div><div class="row line" style="margin-top:6px"><b>Gifts</b><span class="sm in">Edit</span></div></div>
+          <div style="flex:1"></div>
+          <div class="card">
+            <div class="mid">Rename Food</div>
+            <div class="field" style="background:var(--ph-bg);margin-top:6px">Eating out</div>
+            <div style="background:#FFF3D6;border-radius:9px;padding:6px 8px;margin-top:6px;font-size:10.5px">Renaming changes <b>42 payments</b> already in Food.</div>
+            <div class="btn ink" style="margin-top:6px">Save name</div>
+            <div class="sm in" style="text-align:center;margin-top:5px">Archive this category</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PART 3 ============ -->
+  <section class="part" id="plan">
+    <div class="part-head"><span class="k">Part 3</span><h2>Budgets: know what you can spend</h2></div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">10</div><h3>Safe to spend today</h3></div>
+        <p>The big number on <b>Home</b> answers one question: how much can I spend today and still stay on budget?</p>
+        <p class="sum">(Monthly budget − what you've spent) ÷ days left, today included</p>
+        <p>Budget ₹30,000, spent ₹21,360, 9 days left: <b>₹960 a day</b>. Spend less today and tomorrow's number goes up.</p>
+        <p class="tip">Payments still waiting on Sort aren't counted yet, so sort them to keep the number true.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Home screen showing safe to spend today">
+        <div class="ph-body">
+          <div class="head inkbg">
+            <div class="sm" style="color:#D5D2F7">Wed, 23 December</div>
+            <div class="sm" style="color:#D5D2F7;margin-top:6px">Safe to spend today</div>
+            <div class="big" style="color:var(--ph-gold)">₹960</div>
+            <div class="sm" style="color:#D5D2F7">Spent this month ₹21,360</div>
+          </div>
+          <div class="card row"><b>2 messages to sort</b><span class="in">›</span></div>
+          <div class="grid2"><div class="card"><div class="sm">You get back</div><b class="in">₹990</b></div><div class="card"><div class="sm">You owe</div><b class="out">₹850</b></div></div>
+          <div class="row"><b>Recent</b><span class="sm in">Add cash expense</span></div>
+          <div class="card row"><span>Movie night<br><span class="sm">Fun, your share of ₹1,200</span></span><b>₹300</b></div>
+        </div>
+        <div class="ph-tabs"><span class="on">Home</span><span>Sort</span><span>Budgets</span><span>Split</span></div>
+      </div>
+    </div>
+
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">11</div><h3>Category limits and alerts</h3></div>
+        <p>On <b>Budgets</b>, tap <b>Edit</b> to change your monthly total and give any category a limit. Leave a category empty for no limit.</p>
+        <ul>
+          <li>Each category shows a bar: <b>₹1,750 left</b>, <b>Over 80%</b> or <b>₹300 over</b>.</li>
+          <li>PaisaPal sends one alert at <b>80%</b> and one at <b>100%</b> of each budget, once a month.</li>
+          <li>Each month starts on the 1st with last month's amounts, so you only edit when something changes.</li>
+        </ul>
+        <div class="note"><b>Only your share counts.</b> Pay ₹2,400 for a dinner for four, you included, and Food goes up by ₹600. The other ₹1,800 shows as money coming back to you.</div>
+      </div>
+      <div class="phone" role="img" aria-label="Budgets screen with category bars">
+        <div class="ph-body">
+          <div class="row"><div class="mid">December budget</div><span class="sm in">Edit</span></div>
+          <div><div class="big">₹8,640</div><div class="sm">left this month</div></div>
+          <div><div class="row"><b>Shopping</b><span class="sm out">₹300 over</span></div><div class="bar"><i class="over" style="width:100%"></i></div></div>
+          <div><div class="row"><b>Food</b><span class="sm">Over 80%, ₹1,520 left</span></div><div class="bar"><i class="warn" style="width:81%"></i></div></div>
+          <div><div class="row"><b>Groceries</b><span class="sm">₹1,750 left</span></div><div class="bar"><i style="width:70%"></i></div></div>
+          <div><div class="row"><b>Travel</b><span class="sm">₹1,870 left</span></div><div class="bar"><i style="width:53%"></i></div></div>
+          <div><div class="row"><b>Fun</b><span class="sm">₹600 spent, no limit</span></div></div>
+        </div>
+        <div class="ph-tabs"><span>Home</span><span>Sort</span><span class="on">Budgets</span><span>Split</span></div>
+      </div>
+    </div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">12</div><h3>Accounts: money with a lock</h3></div>
+        <p>Accounts is a separate check for each bank account, card or wallet. In <b>Edit</b>, give an account an <b>Amount for the month</b> and how much to <b>Keep aside</b>, like rent or savings you mustn't touch.</p>
+        <ul>
+          <li><b>Free</b> = amount − kept aside − what has left the account.</li>
+          <li>Everything that leaves the account counts here, even transfers, card bills and the full amount of a bill you split.</li>
+          <li>When only the kept-aside money is left, PaisaPal warns you once that month.</li>
+        </ul>
+        <p class="tip">Accounts never change your monthly budget or Safe to spend. An account without an amount isn't tracked.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Accounts section of Budgets">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:6px">Accounts</div>
+          <div class="card"><div class="row"><b>Bank ••4821</b><b class="in">₹6,200 free</b></div><div class="bar" style="margin:6px 0"><i style="width:18%"></i></div><div class="sm">₹1,800 used of ₹8,000 · ₹2,000 kept aside</div></div>
+          <div class="card"><div class="row"><b>Bank ••7777</b></div><div class="sm out" style="font-size:10.5px">Only the kept-aside ₹1,000 is left</div><div class="bar" style="margin:6px 0"><i class="over" style="width:100%"></i></div><div class="sm">₹4,000 used of ₹4,000 · ₹1,000 kept aside</div></div>
+          <div class="lbl" style="margin-top:6px">Edit: Bank ••4821</div>
+          <div class="grid2"><div class="field">₹10,000<div class="sm">Amount for the month</div></div><div class="field">₹2,000<div class="sm">Keep aside</div></div></div>
+        </div>
+        <div class="ph-tabs"><span>Home</span><span>Sort</span><span class="on">Budgets</span><span>Split</span></div>
+      </div>
+    </div>
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">13</div><h3>See where it went</h3></div>
+        <p>On <b>Budgets</b>, tap <b>Reports</b>.</p>
+        <ul>
+          <li>The month's total, and how it compares with the month before.</li>
+          <li>Each category as a bar, with its rupees and its share of the month. Tap one to see its payments, then tap a payment to fix it.</li>
+          <li><b>Last 6 months</b> shows if you're spending more or less, and your monthly average.</li>
+          <li>Use the <b>‹ ›</b> arrows to look at earlier months.</li>
+        </ul>
+        <p class="tip">As everywhere, only your share counts, and transfers, card bills and settle-ups are left out.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Reports screen with category bars and a 6-month chart">
+        <div class="ph-body">
+          <div class="row"><div class="arrow">‹</div><b>December 2026</b><div class="arrow" style="opacity:.4">›</div></div>
+          <div class="card" style="background:var(--ph-ink);color:#FFFFFF"><div class="sm" style="color:#D5D2F7">You spent</div><div class="big" style="color:var(--ph-gold)">₹21,360</div><div class="sm" style="color:#D5D2F7">₹1,240 less than Nov</div></div>
+          <div class="card">
+            <div class="row"><b>Food</b><span><b>₹6,480</b> <span class="sm">30%</span></span></div><div class="bar" style="margin:4px 0 6px"><i style="width:100%;background:var(--ph-indigo)"></i></div>
+            <div class="row"><b>Shopping</b><span><b>₹5,300</b> <span class="sm">25%</span></span></div><div class="bar" style="margin:4px 0 6px"><i style="width:82%;background:var(--ph-indigo)"></i></div>
+            <div class="row"><b>Groceries</b><span><b>₹4,250</b> <span class="sm">20%</span></span></div><div class="bar" style="margin-top:4px"><i style="width:66%;background:var(--ph-indigo)"></i></div>
+          </div>
+          <div class="card" style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;align-items:end;height:84px">
+            <div style="height:52px;background:var(--ph-pal);border-radius:5px 5px 2px 2px"></div>
+            <div style="height:66px;background:var(--ph-pal);border-radius:5px 5px 2px 2px"></div>
+            <div style="height:59px;background:var(--ph-pal);border-radius:5px 5px 2px 2px"></div>
+            <div style="height:70px;background:var(--ph-pal);border-radius:5px 5px 2px 2px"></div>
+            <div style="height:62px;background:var(--ph-pal);border-radius:5px 5px 2px 2px"></div>
+            <div style="height:58px;background:var(--ph-gold);border-radius:5px 5px 2px 2px"></div>
+          </div>
+        </div>
+        <div class="ph-tabs"><span>Home</span><span>Sort</span><span class="on">Budgets</span><span>Split</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PART 4 ============ -->
+  <section class="part" id="friends">
+    <div class="part-head"><span class="k">Part 4</span><h2>Friends: split without the awkward maths</h2></div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">14</div><h3>Sign in once</h3></div>
+        <p>On the <b>Split</b> tab, tap <b>Continue with Google</b>. Then type the name friends will see and, if you like, your <b>UPI ID</b>, so friends can pay you in one tap.</p>
+        <p>Only the bills you choose to split are shared. Friends never see your own payments, budgets or bank messages.</p>
+        <p class="tip">Change your name or UPI ID later in Settings (the gear on Home) under <b>Edit</b>.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Your details screen with name and UPI ID">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:8px">Your details</div>
+          <div class="lbl">Name your friends see</div>
+          <div class="field">Your name</div>
+          <div class="lbl">UPI ID (optional)</div>
+          <div class="field">yourname@bank</div>
+          <div class="sm">Friends see this when they pay you back.</div>
+          <div style="flex:1"></div>
+          <div class="btn gold" style="padding:10px">Save</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">15</div><h3>One friend, or a whole group</h3></div>
+        <ul>
+          <li><b>Add friend</b> for one person, like a roommate or a cab buddy. Only you two see what you add.</li>
+          <li><b>New group</b> for trips, a flat or office lunch. Everyone in it sees its bills.</li>
+        </ul>
+        <p>Each friend or group gets a <b>6-letter code</b>. Tap <b>Invite on WhatsApp</b> or <b>Send code on WhatsApp</b>. A code works for 7 days, and a friend code works for one person only.</p>
+        <p><b>Someone sent you a code?</b> On Split, tap <b>Enter code</b> under the balance, or <b>Enter their code</b> on Add a friend.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Split tab with friends and groups">
+        <div class="ph-body">
+          <div class="head palbg">
+            <div class="sm" style="color:var(--ph-ink)">Overall, you get back</div>
+            <div class="big">₹990</div>
+            <div class="sm" style="color:var(--ph-ink)">₹1,840 coming in, ₹850 to pay</div>
+          </div>
+          <div class="card row"><b>Got a code from a friend?</b><span class="in">Enter code</span></div>
+          <div class="row"><div class="mid">Friends</div><span class="sm in">Add friend</span></div>
+          <div class="card">
+            <div class="row"><span><b>Aarav</b><br><span class="sm in">owes you ₹1,240</span></span><span class="btn soft" style="padding:5px 8px">Remind</span></div>
+            <div class="row line" style="margin-top:6px"><span><b>Kabir</b><br><span class="sm out">you owe ₹850</span></span><span class="btn gold" style="padding:5px 8px">Pay by UPI</span></div>
+          </div>
+          <div class="row"><div class="mid">Groups</div><span class="sm in">New group</span></div>
+          <div class="row"><span><b>Goa trip</b><br><span class="sm">4 people, 12 expenses</span></span><span class="in">get ₹1,240</span></div>
+        </div>
+        <div class="ph-tabs"><span>Home</span><span>Sort</span><span>Budgets</span><span class="on">Split</span></div>
+      </div>
+    </div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">16</div><h3>Friends who don't use PaisaPal</h3></div>
+        <p>Add them by name, with their email if you know it. They pay and owe just like everyone else, and you keep their records.</p>
+        <p>If they join later with that Google email and use your code, PaisaPal asks <b>"Is this you?"</b>. Once they say yes, everything recorded under their name moves to their own account. With a friend code they join as that friend straight away.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Is this you? card after joining">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:8px">Join a group</div>
+          <div class="card" style="background:var(--ph-pal)">
+            <b style="font-size:13px">Is this you?</b>
+            <div style="margin-top:4px">Someone added <b>Diya</b> to Goa trip with your email.</div>
+            <div class="sm" style="color:var(--ph-ink);margin-top:4px">If it is you, Diya's shares and payments become yours.</div>
+            <div class="grid2" style="margin-top:7px"><div class="btn ink">Yes, I'm Diya</div><div class="btn white">No, join as me</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">17</div><h3>Split a bill</h3></div>
+        <p>Two ways in:</p>
+        <ul>
+          <li>From <b>Sort</b>: pick the category, then <b>Split it</b>. The amount comes from your bank SMS.</li>
+          <li>From a group or friend page: <b>Add expense</b>. Type what it was for and the amount, and choose who paid.</li>
+        </ul>
+        <p>Choose <b>who it's with</b>: friends first, then groups. Then choose how to split it:</p>
+        <ul>
+          <li><b>Equal</b>: the same for everyone ticked.</li>
+          <li><b>Amount</b>: type each person's rupees.</li>
+          <li><b>Percent</b>: shares that add up to 100.</li>
+          <li><b>Shares</b>: 2 for a couple, 1 for a single person.</li>
+        </ul>
+        <p>Untick anyone who wasn't there. The dark box shows what counts in your budget and what comes back to you.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Split the bill screen">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:4px">Split the bill</div>
+          <div><div class="big">₹2,400</div><div class="sm">Spice Court, Food. You paid.</div></div>
+          <div class="sm">Friends</div>
+          <div class="row" style="justify-content:flex-start;gap:5px"><span class="btn white" style="padding:4px 9px">Aarav</span><span class="btn white" style="padding:4px 9px">Diya</span></div>
+          <div class="sm">Groups</div>
+          <div class="row" style="justify-content:flex-start;gap:5px"><span class="btn gold" style="padding:4px 9px">Goa trip</span></div>
+          <div class="grid4"><span class="on">Equal</span><span>Amount</span><span>Percent</span><span>Shares</span></div>
+          <div class="card"><div class="row"><span>☑ You</span><b>₹600</b></div><div class="row line"><span>☑ Aarav</span><b>₹600</b></div><div class="row line"><span>☑ Diya</span><b>₹600</b></div><div class="row line"><span>☑ Kabir</span><b>₹600</b></div></div>
+          <div class="card" style="background:var(--ph-ink);color:#FFFFFF" ><div class="grid2"><div><b style="color:var(--ph-gold);font-size:15px">₹600</b><div style="font-size:9.5px">in your Food budget</div></div><div><b style="color:var(--ph-pal);font-size:15px">₹1,800</b><div style="font-size:9.5px">comes back to you</div></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">18</div><h3>Who owes whom, and settling up</h3></div>
+        <p>A group page shows <b>To settle up</b>: the fewest payments that make everyone even. A friend page adds up everything between you two, across every group.</p>
+        <ul>
+          <li><b>Remind</b> opens WhatsApp with a ready message and your UPI ID.</li>
+          <li><b>Pay by UPI</b> opens your UPI app with the amount filled in. Back in PaisaPal, it asks <b>"Did it go through?"</b> and records it only when you say yes.</li>
+          <li><b>Record</b> or <b>Record payment</b> when someone paid you in cash, or paid outside the app.</li>
+        </ul>
+        <p class="tip">Settling up never counts as spending or income. When the bank SMS for it arrives, PaisaPal matches it to the settle-up.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Group page with who owes whom">
+        <div class="ph-body">
+          <div class="head palbg">
+            <div class="sm" style="color:var(--ph-ink)">Goa trip · you get back</div>
+            <div class="big">₹1,240</div>
+            <div class="sm" style="color:var(--ph-ink)">4 people · ₹18,600 spent together</div>
+          </div>
+          <div class="mid">To settle up</div>
+          <div class="card">
+            <div class="row"><span><b>Aarav</b><br><span class="sm in">pays you ₹840</span></span><span class="btn soft" style="padding:5px 8px">Remind</span></div>
+            <div class="row line" style="margin-top:6px"><span><b>Diya</b> <span class="sm">not on PaisaPal</span><br><span class="sm in">pays you ₹400</span></span><span class="btn soft" style="padding:5px 8px">Record</span></div>
+          </div>
+          <div class="mid">Expenses</div>
+          <div class="row"><span>Beach shack dinner<br><span class="sm">Aarav paid ₹2,400</span></span><b>₹600</b></div>
+          <div style="flex:1"></div>
+          <div class="btn gold" style="padding:9px">Add expense</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">19</div><h3>When a friend pays for you</h3></div>
+        <p>If a friend adds a bill they paid, your share shows up on your <b>Sort</b> tab as "Aarav paid ₹2,400" with <b>Your share ₹600</b>. Pick a category and only your ₹600 counts in your budget.</p>
+        <p class="tip">Friends' bills reach your phone while PaisaPal is open, so open it now and then.</p>
+      </div>
+      <div class="phone" role="img" aria-label="A friend's expense waiting on Sort with your share">
+        <div class="ph-body">
+          <div class="row"><div class="arrow">‹</div><b>1 of 1 to sort</b><div class="arrow">›</div></div>
+          <div><div class="big">₹600</div><div style="font-weight:700">Your share</div><div class="sm">Beach shack dinner, today, Aarav paid ₹2,400</div></div>
+          <div class="mid">Which category?</div>
+          <div class="grid3"><div class="cat on">Food</div><div class="cat">Groceries</div><div class="cat">Travel</div><div class="cat">Shopping</div><div class="cat">Bills</div><div class="cat">Fun</div></div>
+          <div class="btn ink" style="padding:9px">Save as mine</div>
+        </div>
+        <div class="ph-tabs"><span>Home</span><span class="on">Sort</span><span>Budgets</span><span>Split</span></div>
+      </div>
+    </div>
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">20</div><h3>Change or delete a bill</h3></div>
+        <p>Typed the wrong amount, or someone wasn't there after all? Tap the bill on the group or friend page. <b>Edit bill</b> lets you change what it was for, the amount, who paid and how it's split. <b>Delete this bill</b> removes it, after asking.</p>
+        <p>Everyone in the group sees the change, and who owes whom updates by itself.</p>
+        <p class="tip">A bill you split from your own bank SMS keeps its amount, because that came from your bank.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Edit bill screen">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:4px">Edit bill</div>
+          <div class="lbl">What for</div>
+          <div class="field">Hotel, 2 nights</div>
+          <div class="lbl">Amount</div>
+          <div class="field">₹9,600</div>
+          <div class="grid4"><span>Equal</span><span class="on">Amount</span><span>Percent</span><span>Shares</span></div>
+          <div class="card"><div class="row"><span>☑ You</span><b>₹2,400</b></div><div class="row line"><span>☑ Aarav</span><b>₹2,400</b></div><div class="row line"><span>☑ Kabir</span><b>₹4,800</b></div></div>
+          <div style="flex:1"></div>
+          <div class="btn gold" style="padding:9px">Save changes</div>
+          <div class="sm out" style="text-align:center">Delete this bill</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">21</div><h3>Tidy up with Archive</h3></div>
+        <p>Trip over and everyone paid back? Open the group, or the friend, scroll to the bottom and tap <b>Archive this group</b>.</p>
+        <ul>
+          <li>It moves off your Split tab, <b>only for you</b>. Others still see it, and nothing is deleted.</li>
+          <li>You can only archive once you're even, so no money owed gets hidden.</li>
+          <li>If anyone adds a new bill, it comes back by itself.</li>
+          <li>Find archived ones under <b>Archived</b> at the bottom of the Split tab, with <b>Unarchive</b>.</li>
+        </ul>
+      </div>
+      <div class="phone" role="img" aria-label="Archive confirmation over a group page">
+        <div class="ph-body" style="position:relative">
+          <div class="head palbg">
+            <div class="sm" style="color:var(--ph-ink)">Goa trip · all even</div>
+            <div class="big">₹0</div>
+          </div>
+          <div class="sm">Everyone is even.</div>
+          <div style="flex:1"></div>
+          <div class="card" style="box-shadow:0 -8px 20px -12px rgba(33,28,78,.5)">
+            <div class="mid">Archive Goa trip?</div>
+            <div class="sm" style="margin-top:4px">It moves out of your list, only for you. A new bill brings it back.</div>
+            <div class="btn ink" style="margin-top:7px">Archive</div>
+            <div class="btn soft" style="margin-top:5px">Keep it</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PART 5 ============ -->
+  <section class="part" id="safe">
+    <div class="part-head"><span class="k">Part 5</span><h2>Privacy and backup</h2></div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">22</div><h3>Back up and restore</h3></div>
+        <p>Open <b>Settings</b> with the gear on Home.</p>
+        <ul>
+          <li><b>Back up now</b> saves everything to <b>your own Google Drive</b>. The first time, Google asks you to allow Drive access. After that PaisaPal backs up by itself once a day while you use it.</li>
+          <li>The backup holds everything in the app, including the bank messages it has read. It's locked on your phone before it's uploaded, and kept in a hidden part of your Drive that only PaisaPal uses.</li>
+          <li><b>New phone?</b> Install PaisaPal and sign in. It offers to bring back your backup. Or use <b>Restore from Drive</b> in Settings.</li>
+          <li><b>Not signed in?</b> Use <b>Export file</b>, choose a password and save the file somewhere safe. <b>Import file</b> brings it back.</li>
+        </ul>
+        <div class="note"><b>Keep your password.</b> An exported file can't be opened without it, not even by us.</div>
+        <p class="tip">At the bottom of Settings, <b>About</b> shows which version of PaisaPal you have. Handy when a friend sends you an update.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Settings screen with backup buttons">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:8px">Settings</div>
+          <div class="card row"><span><b>Your name</b><br><span class="sm">yourname@bank</span></span><span class="sm in">Edit</span></div>
+          <div class="mid">Backup</div>
+          <div class="card"><div class="sm">Last backed up today, 9:20</div></div>
+          <div class="btn ink" style="padding:9px">Back up now</div>
+          <div class="btn soft" style="padding:9px">Restore from Drive</div>
+          <div class="mid">Backup file</div>
+          <div class="grid2"><div class="btn soft" style="padding:9px">Export file</div><div class="btn soft" style="padding:9px">Import file</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="stop flip">
+      <div class="words">
+        <div class="title"><div class="num">23</div><h3>Lock it with your fingerprint</h3></div>
+        <p>Settings › <b>Privacy</b> › turn on <b>App lock</b>. Your phone checks it's you first.</p>
+        <ul>
+          <li>PaisaPal then asks for your fingerprint, face or phone PIN whenever you open it.</li>
+          <li>It asks again if you've been away for more than a minute. A quick hop to WhatsApp or your UPI app doesn't count.</li>
+          <li>It uses your phone's own lock, so there's no new PIN to remember, and PaisaPal never sees it.</li>
+        </ul>
+        <p class="tip">No fingerprint set up? Add a screen lock in your phone's Settings › Security first.</p>
+      </div>
+      <div class="phone" role="img" aria-label="Lock screen with Unlock button">
+        <div class="ph-body" style="background:var(--ph-ink);color:#FFFFFF;margin:-14px -12px -8px;padding:14px 12px 16px;align-items:center;text-align:center">
+          <div style="flex:1"></div>
+          <div style="width:58px;height:58px;border-radius:16px;background:var(--ph-ink);border:2px solid #4A4482;position:relative;overflow:hidden">
+            <div style="position:absolute;width:30px;height:30px;border-radius:50%;background:var(--ph-pal);right:6px;top:8px"></div>
+            <div style="position:absolute;width:30px;height:30px;border-radius:50%;background:var(--ph-gold);left:6px;bottom:6px;display:grid;place-items:center;color:var(--ph-ink);font-weight:800">₹</div>
+          </div>
+          <div class="mid" style="color:#FFFFFF;margin-top:10px;font-size:17px">PaisaPal is locked</div>
+          <div class="sm" style="color:#D5D2F7">Use your fingerprint, face or phone PIN.</div>
+          <div style="flex:1"></div>
+          <div class="btn gold" style="align-self:stretch;padding:10px;color:var(--ph-ink)">Unlock</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stop">
+      <div class="words">
+        <div class="title"><div class="num">24</div><h3>Take it to Excel</h3></div>
+        <p>Settings › <b>Excel</b> › <b>Export to Excel</b>. Pick this month, last month, this year or your own dates, then <b>Make file and share</b>, and send it to yourself on WhatsApp, Gmail or Drive.</p>
+        <ul>
+          <li><b>Payments sheet:</b> date, what, category, amount, your share, account, type and note.</li>
+          <li><b>By category sheet:</b> each category's total for the dates you picked.</li>
+        </ul>
+        <div class="note"><b>Still private.</b> Bank messages are never in the file, and accounts show only their last 4 digits. The file goes only where you send it.</div>
+      </div>
+      <div class="phone" role="img" aria-label="Export to Excel sheet">
+        <div class="ph-body">
+          <div class="mid" style="margin-top:4px">Settings</div>
+          <div class="card"><div class="row"><b>App lock</b><span style="width:30px;height:16px;border-radius:8px;background:var(--ph-ink);display:inline-block"></span></div></div>
+          <div style="flex:1"></div>
+          <div class="card" style="box-shadow:0 -8px 20px -12px rgba(33,28,78,.5)">
+            <div class="mid">Export to Excel</div>
+            <div class="lbl" style="margin-top:6px">Which payments?</div>
+            <div class="row" style="justify-content:flex-start;gap:4px;flex-wrap:wrap;margin-top:6px"><span class="btn gold" style="padding:4px 7px">December 2026</span><span class="btn soft" style="padding:4px 7px">November</span><span class="btn soft" style="padding:4px 7px">This year</span></div>
+            <div class="sm" style="margin-top:6px">Bank messages are never put in it.</div>
+            <div class="btn ink" style="margin-top:7px">Make file and share</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HELP ============ -->
+  <section class="part" id="help">
+    <div class="part-head"><span class="k">Help</span><h2>Questions</h2></div>
+    <div>
+      <details>
+        <summary>A payment happened but no notification came.</summary>
+        <p>Check that SMS and notifications are allowed, and that Auto-start is on with battery use set to No restrictions (step 2). Messages sent as chat (RCS) inside Google Messages aren't bank SMS, so PaisaPal can't see them yet. To add a payment it missed, copy the bank message, then on the Sort tab tap Test a message and paste it in. It joins your Sort list.</p>
+      </details>
+      <details>
+        <summary>I sorted something into the wrong category.</summary>
+        <p>Tap it under Recent on Home, or Recently sorted on the Sort tab, pick the right category and tap Save.</p>
+      </details>
+      <details>
+        <summary>Can I delete a payment?</summary>
+        <p>A cash expense you typed in, yes: tap it and choose Delete this expense. A payment from a bank SMS can't be deleted, because the bank really sent it, but Ignore sets it aside so it never counts.</p>
+      </details>
+      <details>
+        <summary>How do I get rid of an old trip group?</summary>
+        <p>Settle up, then use Archive this group at the bottom of its page. It's hidden only for you and comes back if someone adds a bill.</p>
+      </details>
+      <details>
+        <summary>Why is Safe to spend lower than I expected?</summary>
+        <p>It spreads what's left over every day left in the month, today included. Shared bills count only your share. Payments still waiting on Sort aren't in it yet.</p>
+      </details>
+      <details>
+        <summary>My friend's code doesn't work.</summary>
+        <p>Codes run out after 7 days, and a friend code works for one person only. Ask for a fresh one: they can make it from the group's Invite and people, or the friend's Code and details.</p>
+      </details>
+      <details>
+        <summary>I don't see a bill my friend added.</summary>
+        <p>Open PaisaPal. Friends' bills arrive while the app is open.</p>
+      </details>
+      <details>
+        <summary>Backup says Google Drive said no.</summary>
+        <p>The message says why. Usually Drive access wasn't allowed: tap Back up now again and allow it. If Drive is full, free some space.</p>
+      </details>
+      <details>
+        <summary>Android says "App not installed" when I update.</summary>
+        <p>You have a copy from before version 1.1, which was signed differently. Back up first (Settings › Back up now, or Export file), uninstall PaisaPal, install the new file, then sign in and tap Restore. You only ever need to do this once.</p>
+      </details>
+      <details>
+        <summary>I turned on App lock and my fingerprint stopped working.</summary>
+        <p>Tap Unlock and use your phone PIN instead. Your phone decides what's allowed, not PaisaPal.</p>
+      </details>
+      <details>
+        <summary>Who can see my data?</summary>
+        <p>Bank messages, your own payments and budgets are kept on your phone, and friends never see them. Bills you split are shared only with the people in that group or with that friend. If you back up, a locked copy of everything goes to your own Google Drive.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="part" id="new">
+    <div class="part-head"><span class="k">Version 1.1.0 · 25 December 2026</span><h2>What's new</h2></div>
+    <div class="qa">
+      <div><b>Reports</b><span>Each month by category, and how the last six months compare.</span></div>
+      <div><b>App lock</b><span>Open PaisaPal with your fingerprint, face or phone PIN.</span></div>
+      <div><b>Export to Excel</b><span>Your payments and category totals for any dates you pick.</span></div>
+      <div><b>Fix a payment</b><span>Tap it to change the category, add a note or split it.</span></div>
+      <div><b>Your own categories</b><span>Add, rename and archive them.</span></div>
+      <div><b>Tidier splits</b><span>Edit or delete a bill, and archive groups once you're even.</span></div>
+    </div>
+    <div class="note"><b>Updating from an older version?</b> Back up in Settings first, uninstall PaisaPal, install 1.1.0, then restore. You only do this once; later versions install over this one.</div>
+  </section>
+
+  <footer>
+    <h2>The short version</h2>
+    <p>Pay, tap a category, glance at Safe to spend. Split with a tap and let PaisaPal do the maths. Check Reports once a month to see where it all went.</p>
+  </footer>
+</main>
+
+</body></html>

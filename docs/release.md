@@ -24,9 +24,19 @@ Then refresh `android/app/google-services.json` with `flutterfire configure`. Th
 
 ## Making a release
 1. Raise `version` in `pubspec.yaml` (for example `1.1.0+2` → `1.1.1+3`). The number after `+` must go up every time.
-2. `dart format .`, `flutter analyze`, `flutter test`.
-3. `flutter build apk --release`. The file is `build/app/outputs/flutter-apk/app-release.apk`.
-4. Share that file. It installs over any earlier release.
+2. Add the version to `CHANGELOG.md`, and update **Install** and **Releases** in `README.md` and **What's new** in the user guide.
+3. `dart format .`, `flutter analyze`, `flutter test`.
+4. `flutter build apk --release`. The file is `build/app/outputs/flutter-apk/app-release.apk`.
+5. Commit, then tag that commit: `git tag -a v1.1.1 -m "PaisaPal 1.1.1"`.
+6. Rename a copy of the file to show its version, such as `PaisaPal-1.1.1.apk`, and share it. It installs over any release from 1.1.0 on.
+
+## The download page
+`site/` is the public page: the user guide with a download button. Its links are relative, so it works on any static host.
+1. Copy the new APK to `site/PaisaPal-<version>.apk` and remove the old one. Git ignores it here.
+2. In `site/index.html`, change the version, date, size, What's new and both download links.
+3. Publish only the contents of `site/`, in a public repository of its own. Never make this repository public for it.
+
+GitHub refuses files over 100 MB.
 
 ## Moving from the debug key (once, in version 1.1.0)
 Builds before 1.1.0 were signed with the debug key. Android will not update an app signed with another key, so each phone does this once:
