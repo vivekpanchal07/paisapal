@@ -47,6 +47,9 @@ object PaymentNotifications {
     private const val APPS = "notification_apps"
     private const val SINCE = "notification_since"
 
+    /** Also in lib/domain/payment_apps.dart. */
+    private const val GMAIL = "com.google.android.gm"
+
     private val amount = Regex("(₹|\\b(rs|inr)\\b\\.?)\\s*\\d", RegexOption.IGNORE_CASE)
     private val payment = Regex(
         "\\b(paid|pay(ing|ment)|sent|received|debit(ed)?|credit(ed)?|spent|purchase|" +
@@ -103,8 +106,24 @@ object PaymentNotifications {
     /** What Dart needs, or null when it is not a payment of a chosen app. */
     fun message(context: Context, sbn: StatusBarNotification): Map<String, Any>? {
         if (sbn.packageName !in chosen(context).orEmpty()) return null
-        if (sbn.postTime < prefs(context).getLong(SINCE, Long.MAX_VALUE)) return null
+        val isGmail = sbn.packageName == GMAIL
+        // Gmail shows an unread email again later. The email's own time stays
+        // the same, so it is not taken for a second payment.
+        val mailTime = sbn.notification.`when`
+        val at = if (isGmail && mailTime in 1..sbn.postTime) mailTime else sbn.postTime
+        if (at < prefs(context).getLong(SINCE, Long.MAX_VALUE)) return null
         val (title, text) = read(context, sbn) ?: return null
+        if (isGmail) {
+            // Dart checks that the sender is a bank, and drops the rest.
+            return mapOf(
+                "sender" to sbn.packageName,
+                "title" to title,
+                "body" to text,
+                "sentAt" to at,
+                "receivedAt" to at,
+                "app" to sbn.packageName,
+            )
+        }
         val name = appName(context, sbn)
         // The full stop keeps the parser from reading the title and the text
         // as one sentence.
@@ -116,8 +135,8 @@ object PaymentNotifications {
         return mapOf(
             "sender" to sbn.packageName,
             "body" to head + text.trim(),
-            "sentAt" to sbn.postTime,
-            "receivedAt" to sbn.postTime,
+            "sentAt" to at,
+            "receivedAt" to at,
             "app" to sbn.packageName,
         )
     }

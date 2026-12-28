@@ -24,6 +24,7 @@ class _Bridge extends PlatformBridge {
   Future<List<String>> installedApps(List<String> packages) async => [
     'com.axis.mobile',
     'com.phonepe.app',
+    'com.google.android.gm',
   ];
 }
 
@@ -71,7 +72,9 @@ void main() {
     expect(bridge.chosen, isNull);
   });
 
-  testWidgets('with access: bank apps start on, UPI apps off', (tester) async {
+  testWidgets('with access: bank apps start on, the others off', (
+    tester,
+  ) async {
     bridge.access = true;
     await open(tester, '/app-notifications');
     expect(find.text('No payment read yet'), findsOneWidget);
@@ -84,6 +87,9 @@ void main() {
     await tester.tap(find.text('Axis Bank'));
     await tester.pumpAndSettle();
     expect(bridge.chosen, ['com.phonepe.app']);
+    await tester.tap(find.text('Gmail'));
+    await tester.pumpAndSettle();
+    expect(bridge.chosen, ['com.phonepe.app', 'com.google.android.gm']);
   });
 
   testWidgets('a payment counted once can be undone and put back', (

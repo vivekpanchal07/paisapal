@@ -245,7 +245,7 @@ final notificationAccessProvider = FutureProvider<bool>(
 );
 
 /// The known payment apps on this phone and whether each is read. Bank apps
-/// start on, UPI apps off.
+/// start on, UPI apps and Gmail off.
 final chosenAppsProvider =
     AsyncNotifierProvider<ChosenApps, Map<PaymentApp, bool>>(ChosenApps.new);
 
@@ -260,7 +260,7 @@ class ChosenApps extends AsyncNotifier<Map<PaymentApp, bool>> {
     final apps = {
       for (final a in paymentApps)
         if (installed.contains(a.package))
-          a: chosen?.contains(a.package) ?? a.isBank,
+          a: chosen?.contains(a.package) ?? a.startsOn,
     };
     // Nothing is read until the list was opened once with access given.
     if (chosen == null && await bridge.notificationAccess()) await _save(apps);

@@ -196,8 +196,12 @@ class _ChooseApps extends ConsumerWidget {
     final last = ref.watch(lastNotificationProvider).value;
     final now = ref.watch(clockProvider)();
     final apps = ref.watch(chosenAppsProvider).value;
-    final banks = [...?apps?.keys.where((a) => a.isBank)];
-    final upi = [...?apps?.keys.where((a) => !a.isBank)];
+    List<PaymentApp> of(PaymentAppKind kind) => [
+      ...?apps?.keys.where((a) => a.kind == kind),
+    ];
+    final banks = of(PaymentAppKind.bank);
+    final upi = of(PaymentAppKind.upi);
+    final email = of(PaymentAppKind.email);
 
     Widget list(List<PaymentApp> some) => AppCard(
       child: Material(
@@ -288,6 +292,19 @@ class _ChooseApps extends ConsumerWidget {
           Text(
             'Turn these on only if your bank app does not notify you about a '
             'payment.',
+            style: muted,
+          ),
+        ],
+        if (email.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Text('Email', style: baloo(20, 700)),
+          const SizedBox(height: 8),
+          list(email),
+          const SizedBox(height: 8),
+          Text(
+            'For banks that email you about a payment. Only bank payment '
+            'alerts are kept; other emails are skipped. No Google permission '
+            'needed.',
             style: muted,
           ),
         ],

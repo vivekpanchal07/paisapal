@@ -33,6 +33,7 @@ Future<void> smsReceivedMain() async {
       final sentAt = message['sentAt'];
       final receivedAt = message['receivedAt'];
       final app = message['app'];
+      final title = message['title'];
       if (sender is! String ||
           body is! String ||
           sentAt is! int ||
@@ -50,6 +51,7 @@ Future<void> smsReceivedMain() async {
             isUtc: true,
           ),
           app: app is String ? app : null,
+          title: title is String ? title : '',
         );
       } catch (_) {
         // Skip this message and carry on with the rest. Nothing is printed,

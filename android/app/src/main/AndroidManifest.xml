@@ -75,6 +75,7 @@
         <package android:name="indwin.c3.shareapp"/>
         <package android:name="com.google.android.apps.nbu.paisa.user"/>
         <package android:name="com.phonepe.app"/>
+        <package android:name="com.google.android.gm"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
