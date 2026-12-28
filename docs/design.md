@@ -4,7 +4,7 @@ Match `design/screens/`. Open `design/html/*.html` in a browser for exact sizes 
 Names and amounts in the designs are samples, not defaults.
 
 The live design is the user's "PaisaPal app design" canvas: https://claude.ai/artifact/K1KirDnn2NKZDor91UGuKj
-It is private to the user. `design/` is an exported copy of it. If you can open the canvas and it differs from `design/`, ask which one is right.
+It is private to the user. `design/` is an exported copy of screens 0 to 6 and 37 to 45; 7 to 36 are only on the canvas. Sample emails are changed to `example.com` in the copy. If you can open the canvas and it differs from `design/`, ask which one is right.
 
 ## Agreed screens
 | File | Screen |
@@ -15,6 +15,17 @@ It is private to the user. `design/` is an exported copy of it. If you can open 
 | `4-budgets` | Budgets tab, with Accounts (updated 24 Dec 2026) |
 | `5-friends-groups` | Friends and groups |
 | `6-edit-budget` | Edit budget, opened from Edit on the Budgets tab (added 24 Dec 2026) |
+| `37-find-friend` | Add a friend: found by email |
+| `38-find-friend-not-found` | Add a friend: not on PaisaPal |
+| `39-friend-requests` | Split tab with friend requests |
+| `40-add-people` | New group: add people |
+| `41-who-can-find-you` | Settings: Friends can find me |
+| `42-accounts` | Accounts: add, rename, archive |
+| `43-add-payment` | Add payment: expense, money in, transfer |
+| `44-home-see-all` | Home: See all payments under Recent (the app shows five rows) |
+| `45-all-payments` | All payments: search and filters |
+
+Screens 37 to 45 were approved in December 2026. The "Same payment?" sheet on Add payment has no design; it reuses the Delete sheet's style.
 
 ## When something is not designed
 1. Check `design/`, this file and `docs/features.md` first.

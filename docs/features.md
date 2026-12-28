@@ -68,5 +68,5 @@
 Reading notifications as a second source next to SMS (bank alerts sent as RCS in Google Messages, and GPay, PhonePe, Paytm and bank-app notifications), because some banks send fewer SMS. Push notifications (FCM), own server, recurring bills, savings goals, EMIs, receipt scanning, family budget, iPhone.
 
 ## Not designed yet
-Reports, app lock, settings, empty states, dark mode. (Sign-in, new group, joining, group page and settle-up are designed in the design canvas, screens 7 to 13.)
-Follow `docs/design.md` and ask the user before building these.
+Dark mode. Small states (loading, error, empty) follow point 4 of "When something is not designed" in `docs/design.md`.
+Ask the user before building anything else that is not in `design/` or on the design canvas.
