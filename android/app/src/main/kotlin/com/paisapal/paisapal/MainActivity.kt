@@ -49,6 +49,20 @@ class MainActivity : FlutterFragmentActivity() {
                         until = call.argument<Number>("until")!!.toLong(),
                         result = result,
                     )
+                    "startNotificationTest" -> {
+                        NotificationTest.turnOn(this)
+                        result.success(null)
+                    }
+                    "notificationAccess" -> result.success(NotificationTest.hasAccess(this))
+                    "openNotificationAccess" -> {
+                        NotificationTest.openAccess(this)
+                        result.success(null)
+                    }
+                    "testNotifications" -> result.success(NotificationTest.list(this))
+                    "clearTestNotifications" -> {
+                        NotificationTest.clear(this)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

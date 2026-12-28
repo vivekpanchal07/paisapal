@@ -228,6 +228,11 @@ final cancelNotificationProvider = Provider<Future<void> Function(String)>(
   (ref) => SortNotifications.cancelFor,
 );
 
+/// True only in a build made with `--dart-define=NOTIFICATION_TEST=true`.
+final notificationTestProvider = Provider<bool>(
+  (ref) => const bool.fromEnvironment('NOTIFICATION_TEST'),
+);
+
 final platformBridgeProvider = Provider<PlatformBridge>(
   (ref) => const PlatformBridge(),
 );

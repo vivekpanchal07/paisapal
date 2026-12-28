@@ -38,6 +38,25 @@ class InboxSms {
   final DateTime receivedAt;
 }
 
+/// A payment notification kept by the notification test (step 7).
+class SeenNotification {
+  const SeenNotification({
+    required this.appName,
+    required this.appId,
+    required this.title,
+    required this.text,
+    required this.at,
+  });
+
+  final String appName;
+
+  /// Android's package name, such as `com.phonepe.app`.
+  final String appId;
+  final String title;
+  final String text;
+  final DateTime at;
+}
+
 class PlatformBridge {
   const PlatformBridge();
 
@@ -103,4 +122,38 @@ class PlatformBridge {
         ),
     ];
   }
+
+  // ---- Notification test (step 7), only in a test build --------------------
+
+  /// Makes PaisaPal show up in Android's "Notification access" list.
+  Future<void> startNotificationTest() =>
+      _channel.invokeMethod('startNotificationTest');
+
+  Future<bool> notificationAccess() async =>
+      await _channel.invokeMethod<bool>('notificationAccess') ?? false;
+
+  Future<void> openNotificationAccess() =>
+      _channel.invokeMethod('openNotificationAccess');
+
+  /// Newest first. Kept on this phone for a week.
+  Future<List<SeenNotification>> testNotifications() async {
+    final rows =
+        await _channel.invokeListMethod<Map<Object?, Object?>>(
+          'testNotifications',
+        ) ??
+        const [];
+    return [
+      for (final r in rows)
+        SeenNotification(
+          appName: r['name']! as String,
+          appId: r['app']! as String,
+          title: r['title']! as String,
+          text: r['text']! as String,
+          at: DateTime.fromMillisecondsSinceEpoch(r['at']! as int),
+        ),
+    ];
+  }
+
+  Future<void> clearTestNotifications() =>
+      _channel.invokeMethod('clearTestNotifications');
 }

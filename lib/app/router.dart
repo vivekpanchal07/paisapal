@@ -31,6 +31,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/setup/permissions_screen.dart';
 import '../features/sort/sort_message_screen.dart';
 import '../features/sort/sort_screen.dart';
+import '../features/sort/notification_test_screen.dart';
 import '../features/sort/test_message_screen.dart';
 import 'providers.dart';
 
@@ -84,6 +85,12 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'test',
                 builder: (context, state) => const TestMessageScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'notifications',
+                    builder: (context, state) => const NotificationTestScreen(),
+                  ),
+                ],
               ),
               GoRoute(
                 path: ':id',

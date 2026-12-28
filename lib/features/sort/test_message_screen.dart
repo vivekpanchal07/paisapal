@@ -112,6 +112,24 @@ class _TestMessageScreenState extends ConsumerState<TestMessageScreen> {
                   const _PhoneSendersSwitch(),
                   const Divider(height: 1),
                 ],
+                if (ref.watch(notificationTestProvider)) ...[
+                  Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Notification test',
+                        style: mukta(16, FontWeight.w400),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right,
+                        color: AppColors.mutedText,
+                      ),
+                      onTap: () => context.go('/sort/test/notifications'),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                ],
                 InkWell(
                   onTap: () => context.push('/setup'),
                   child: ConstrainedBox(
