@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/colors.dart';
 import '../../app/theme.dart';
 
-/// A coloured card with a title and a few lines of help (designs 47 and 48).
+/// A coloured card with a title and a few lines of help (designs 47 to 52).
 class NoteCard extends StatelessWidget {
   const NoteCard(
     this.title,

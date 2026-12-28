@@ -27,6 +27,7 @@ import '../features/payment/add_payment_screen.dart';
 import '../features/payment/all_payments_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/settings/app_notifications_screen.dart';
+import '../features/settings/gmail_screen.dart';
 import '../features/settings/restore_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/permissions_screen.dart';
@@ -64,6 +65,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/app-notifications',
         builder: (context, state) => const AppNotificationsScreen(),
       ),
+      GoRoute(path: '/gmail', builder: (context, state) => const GmailScreen()),
       GoRoute(
         path: '/restore',
         builder: (context, state) => const RestoreScreen(),

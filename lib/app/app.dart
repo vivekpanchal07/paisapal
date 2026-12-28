@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/lock/lock_screen.dart';
 import 'app_lock_providers.dart';
 import 'backup_providers.dart';
+import 'gmail_providers.dart';
 import 'providers.dart';
 import 'router.dart';
 import 'shared_providers.dart';
@@ -16,6 +17,7 @@ class PaisaPalApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(otherWritersProvider);
     ref.watch(smsCatchUpProvider);
+    ref.watch(gmailCatchUpProvider);
     ref.watch(budgetAlertsProvider);
     ref.watch(sharedSyncProvider);
     ref.watch(friendSyncProvider);

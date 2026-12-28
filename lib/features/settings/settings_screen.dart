@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../app/app_lock_providers.dart';
 import '../../app/backup_providers.dart';
+import '../../app/gmail_providers.dart';
 import '../../app/providers.dart';
 import '../../app/colors.dart';
 import '../../app/shared_providers.dart';
@@ -460,7 +461,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-/// Design 46: bank SMS and other apps' notifications, and whether each is on.
+/// Designs 46 and 50: bank SMS, other apps' notifications and Gmail, and
+/// whether each is on.
 class _SourcesCard extends ConsumerStatefulWidget {
   const _SourcesCard();
 
@@ -554,6 +556,13 @@ class _SourcesCardState extends ConsumerState<_SourcesCard> {
               'For payments your bank sends no SMS about.',
               word(ref.watch(notificationAccessProvider).value),
               () => context.push('/app-notifications'),
+            ),
+            const Divider(height: 17),
+            _row(
+              'Gmail',
+              'Payment emails from your bank.',
+              word(ref.watch(gmailProvider).value?.settings.on),
+              () => context.push('/gmail'),
             ),
           ],
         ),

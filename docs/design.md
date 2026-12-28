@@ -4,7 +4,7 @@ Match `design/screens/`. Open `design/html/*.html` in a browser for exact sizes 
 Names and amounts in the designs are samples, not defaults.
 
 The live design is the user's "PaisaPal app design" canvas: https://claude.ai/artifact/K1KirDnn2NKZDor91UGuKj
-It is private to the user. `design/` is an exported copy of screens 0 to 49. Sample names, emails and UPI IDs may be changed in the copy, because the repository is public. If you can open the canvas and it differs from `design/`, ask which one is right.
+It is private to the user. `design/` is an exported copy of screens 0 to 52. Sample names, emails and UPI IDs may be changed in the copy, because the repository is public. If you can open the canvas and it differs from `design/`, ask which one is right.
 
 ## Agreed screens
 | File | Screen |
@@ -54,12 +54,15 @@ It is private to the user. `design/` is an exported copy of screens 0 to 49. Sam
 | `43-add-payment` | Add payment: expense, money in, transfer |
 | `44-home-see-all` | Home: See all payments under Recent (the app shows five rows) |
 | `45-all-payments` | All payments: search and filters |
-| `46-settings-sources` | Settings: where payments come from |
+| `46-settings-sources` | Settings: where payments come from (50 adds Gmail) |
 | `47-app-notifications-turn-on` | App notifications: turn on |
 | `48-app-notifications-choose` | App notifications: choose apps |
 | `49-counted-once` | Payment counted once, with Undo |
+| `50-settings-gmail` | Settings: Gmail row |
+| `51-gmail-turn-on` | Gmail: turn on |
+| `52-gmail-on` | Gmail: on |
 
-Screens 37 to 49 were approved in December 2026. The "Same payment?" sheet on Add payment has no design; it reuses the Delete sheet's style.
+Screens 37 to 52 were approved in December 2026. The "Same payment?" sheet on Add payment has no design; it reuses the Delete sheet's style.
 
 ## When something is not designed
 1. Check `design/`, this file and `docs/features.md` first.

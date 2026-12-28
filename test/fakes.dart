@@ -2,9 +2,11 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:paisapal/app/backup_providers.dart';
+import 'package:paisapal/app/gmail_providers.dart';
 import 'package:paisapal/app/providers.dart';
 import 'package:paisapal/app/shared_providers.dart';
 import 'package:paisapal/data/database.dart';
+import 'package:paisapal/domain/bank_mail.dart';
 import 'package:paisapal/domain/shared_repositories.dart';
 import 'package:paisapal/app/app_lock_providers.dart';
 import 'package:paisapal/platform/app_info.dart';
@@ -48,11 +50,14 @@ List<Override> testOverrides({
   FakeLockStore? lockStore,
   bool sync = false,
   bool phoneAnswers = true,
+  FakeGmailSettings? gmail,
 }) => [
   initialLocationProvider.overrideWithValue(start),
   databaseProvider.overrideWithValue(db),
   otherWritersProvider.overrideWithValue(null),
   smsCatchUpProvider.overrideWithValue(null),
+  gmailCatchUpProvider.overrideWithValue(null),
+  gmailSettingsStoreProvider.overrideWithValue(gmail ?? FakeGmailSettings()),
   budgetAlertsProvider.overrideWithValue(null),
   autoBackupProvider.overrideWithValue(null),
   if (!sync) sharedSyncProvider.overrideWithValue(null),
@@ -113,4 +118,16 @@ class FakeLockStore implements AppLockStore {
 
   @override
   Future<void> setOn(bool value) async => on = value;
+}
+
+class FakeGmailSettings implements GmailSettingsStore {
+  FakeGmailSettings([this.settings = const GmailSettings()]);
+
+  GmailSettings settings;
+
+  @override
+  Future<GmailSettings> load() async => settings;
+
+  @override
+  Future<void> save(GmailSettings value) async => settings = value;
 }
